@@ -237,6 +237,10 @@ button,input,select{font:inherit;color:inherit}
 .tl-j i{flex:1;border-radius:1px;background:var(--surface-3)}
 .tl-j b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
 .tl-sk{height:78px;margin:8px}
+.tl-d.narrow{justify-content:flex-end}
+.tl-d.narrow>*{margin:0 4px}
+.tl-d.narrow>.tl-j{margin:0}
+.tl-d.narrow .tl-dn{font-size:12px}
 </style>
 <div id="stickTop" aria-hidden="true" style="height:1px"></div>
 <div class="stick" id="stick">
@@ -677,10 +681,10 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 const MAP_BETA = /*MAP_BETA*/false;   // interactive spot planner, preview builds only
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
-const PAST_H = 4;                      // hours of history shown in the 12h, 24h and 48h ranges
+const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -734,7 +738,7 @@ const saveS = () => store.set('jw.settings', S);
 const RANGES = ['12h', '24h', '48h', '3d', '5d', '7d', '10d'];
 if (!RANGES.includes(S.range)) S.range = '7d';
 const rangeHours = r => /h$/.test(r) ? parseInt(r, 10) : null;
-const fetchDays = () => rangeHours(S.range) ? 3 : parseInt(S.range, 10);
+const fetchDays = () => rangeHours(S.range) ? 3 : Math.min(16, parseInt(S.range, 10) + 1);   // one extra day so a 7d view runs a full 7 x 24 h from now
 
 /* ---------- units ---------- */
 const U = {
@@ -1166,9 +1170,10 @@ function parseTaf(raw) {
 /* ---------- forecast processing ---------- */
 function build(om, loc, hours) {
   let h = om.hourly || {};
-  if (hours) { // short ranges: the last few hours, then the next `hours` hours
+  { // hour ranges: the last PAST_H hours, then the next `hours` hours. Day ranges: from the current hour on, no history.
     const tt = h.time || [], now = Date.now() / 1000; let a = 0; for (let i = 0; i < tt.length; i++) if (tt[i] <= now) a = i;
-    const b = Math.min(tt.length, a + hours), a0 = Math.max(0, a - PAST_H), h2 = {}; for (const k in h) h2[k] = Array.isArray(h[k]) ? h[k].slice(a0, b) : h[k]; h = h2;
+    const span = hours || parseInt(S.range, 10) * 24, a0 = hours ? Math.max(0, a - PAST_H) : a, b = Math.min(tt.length, a + span);
+    const h2 = {}; for (const k in h) h2[k] = Array.isArray(h[k]) ? h[k].slice(a0, b) : h[k]; h = h2;
   }
   const N = (h.time || []).length;
   const elev = loc.elevFt * 0.3048;
@@ -1437,7 +1442,7 @@ function renderNow() {
     row('Drift', fD(dr.distM) + ' to ' + card16(dr.brgTo) + sec(U2.d(dr.distM))) + row('Exit point', fD(dr.distM) + ' up') + row('Freefall', '~' + Math.round(dr.time) + ' s') + row('Canopy', d.canopy ? fW(d.canopy.kn) + ' ' + card16(d.canopy.from) + sec(U2.w(d.canopy.kn)) : '-') +
     '</div><div class="src">' + kAft(S.exitFt) + ' to ' + kAft(S.deployFt) + ' AGL, ' + S.fallMph + ' mph</div>' : '<div class="v muted">-</div><div class="rows muted">This model has no upper-air data.</div>') + '</div>');
   // hodograph
-  cards.push('<div class="card hcard"><div class="k">Hodograph<span class="tiny faint" style="font-weight:500">' + esc(U.wU()) + ', wind from</span></div><canvas id="hodo"></canvas><div class="hl"><span><i style="background:var(--s-temp);width:6px;height:6px;border-radius:50%"></i>Surface</span><span><i style="background:var(--s-dew)"></i>Canopy</span><span><i style="background:var(--s-wind)"></i>Freefall</span></div></div>');
+  cards.push('<div class="card hcard"><div class="k">Hodograph<span class="tiny faint" style="font-weight:500" id="hodoHr"></span></div><canvas id="hodo"></canvas><div class="hl"><span><i style="background:var(--s-temp);width:6px;height:6px;border-radius:50%"></i>Surface</span><span><i style="background:var(--s-dew)"></i>Canopy</span><span><i style="background:var(--s-wind)"></i>Freefall</span><span>' + esc(U.wU()) + ', rim = wind from</span></div></div>');
   el.innerHTML = cards.join('');
   $('#nowSub').textContent = (st.mbInfo ? 'Surface: Meteoblue mLM' : 'Model: ' + modelName(omModel())) + ' for ' + D.tz.hm(D.t[i]) + (S.metarCmp ? (M ? ' · METAR ' + M.id + ' observed ' + (M.obsTime ? D.tz.hm(M.obsTime) : '') + ' (' + M.age + ')' : st.metar && st.metar.err ? ' · METAR unavailable' : ' · METAR loading') : '');
   renderHodo();
@@ -1464,12 +1469,14 @@ function renderDays() {
   const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600, al = tlAligned(D);
   el.classList.toggle('aligned', al);
   el.style.gridTemplateColumns = al ? (MG.L + 1) + 'px ' + D.days.map(d => 'minmax(0,' + (d.i1 - d.i0) + 'fr)').join(' ') + ' ' + (MG.R + 1) + 'px' : '';
+  const cwPx = al ? (($('#mgWrap').clientWidth || 0) - MG.L - MG.R) / D.N : 0;
   el.innerHTML = (al ? '<div class="tl-g" aria-hidden="true"><span class="gu">Daily</span><span>Jump</span></div>' : '') + D.days.map((d, k) => {
     const sel = st.sel >= d.i0 && st.sel < d.i1, today = now >= d.t && now < d.t + 86400;
     let g = 0, w = 0, b = 0, cells = '';
     for (let i = d.i0; i < d.i1; i++) { const r = D.der[i].rate.lvl; if (r === 'good') g++; else if (r === 'warn') w++; else if (r === 'bad') b++; cells += '<i' + (r === 'night' ? '' : ' style="background:' + RATE[r].c + '"') + '></i>'; }
     const n = d.i1 - d.i0, mk = nowF >= d.i0 && nowF < d.i1 ? '<b style="left:' + ((nowF - d.i0 + 0.5) / n * 100).toFixed(1) + '%"></b>' : '';
-    const o = D.tz.parts(d.t + 43200);
+    const o = D.tz.parts(d.t + 43200), colPx = (d.i1 - d.i0) * cwPx;
+    if (al && colPx < 96) return '<button class="tl-d narrow' + (sel ? ' sel' : '') + '" data-k="' + k + '" title="' + esc(o.weekday + ' ' + o.month + ' ' + o.day + ': ' + fT(d.tmax) + ' / ' + fT(d.tmin) + ', daylight hours ' + g + ' jumpable, ' + w + ' marginal, ' + b + ' hold') + '">' + (colPx >= 26 ? '<span class="tl-dn' + (today ? ' today' : '') + '">' + esc(colPx >= 54 ? (today ? 'Today' : o.weekday) : (today ? 'Tdy' : o.weekday.slice(0, 2))) + '</span>' : '') + '<span class="tl-j" aria-hidden="true">' + cells + mk + '</span></button>';
     return '<button class="tl-d' + (sel ? ' sel' : '') + '" data-k="' + k + '" title="' + esc(o.weekday + ' ' + o.month + ' ' + o.day + ': daylight hours ' + g + ' jumpable, ' + w + ' marginal, ' + b + ' hold') + '">' +
       '<span class="tl-dn' + (today ? ' today' : '') + '">' + (today ? 'Today' : esc(o.weekday + ' ' + o.day)) + '</span>' +
       '<span class="tl-top"><svg class="tl-ic" viewBox="0 0 24 24" aria-hidden="true">' + GLYPH[glyphFor(d.wc)] + '</svg><span><span class="tl-hi">' + fT(d.tmax, false) + '</span><span class="tl-lo">' + fT(d.tmin, false) + '</span></span></span>' +
@@ -1526,8 +1533,6 @@ function renderMG() {
   }
   // panels
   panelAir(x, D, lay, X, X0); panelSfc(x, D, lay, X, X0);
-  // past hours: a light veil so history reads differently from forecast
-  const n0 = nowIndex(D); if (n0 > 0) { x.fillStyle = isDark() ? 'rgba(12,13,16,.38)' : 'rgba(255,255,255,.42)'; ['air', 'sfc'].forEach(id => { const p = P[id]; x.fillRect(L, p.top, n0 * cw, p.bot - p.top); }); x.font = FONT(600, 10); x.fillStyle = CV['--faint']; x.textAlign = 'left'; x.textBaseline = 'middle'; if (n0 * cw > 40) x.fillText('Past', L + 5, P.air.top + 9); }
   // now line
   const nowF = (Date.now() / 1000 - D.t[0]) / 3600;
   if (nowF >= 0 && nowF < N) { const nx = L + (nowF + 0.5) * cw; x.strokeStyle = CV['--text']; x.globalAlpha = .55; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(nx, yTop); x.lineTo(nx, yBot); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Now', nx, yBot + 9, CV['--text'], 'center', FONT(700, 10)); }
@@ -1952,7 +1957,8 @@ function renderHodo() {
   const D = st.D, c = $('#hodo'); if (!D || !c || !c.offsetParent) return;
   const par = c.parentElement, cs = getComputedStyle(par), W = Math.max(120, par.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
   const H = clamp(Math.round(W * 0.86), 130, 230); const x = sizeCanvas(c, W, H); x.clearRect(0, 0, W, H);
-  const P = D.prof[nowIndex(D)]; const pts = [];
+  const P = D.prof[st.sel]; const pts = [];
+  const ht = $('#hodoHr'); if (ht) ht.textContent = D.tz.dh(D.t[st.sel]);
   const hStep = metric() ? 100 / 0.3048 : 250;
   for (let k = 0, ft = 0; ft <= S.tableTopFt + 1; k++, ft = k * hStep) { const q = at(P, D.elev + Math.max(ft, 8) * 0.3048); if (q && ok(q.u)) pts.push({ ft, u: q.u, v: q.v, ws: q.ws }); }
   if (pts.length < 3) { x.font = FONT(500, 11); x.fillStyle = CV['--muted']; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('No upper-air data', W / 2, H / 2); return; }
@@ -2370,7 +2376,7 @@ async function loadCmp(req) {
   const loc = st.loc; if (!loc) return;
   if (!S.cmp.length) { st.cmp = { err: 'Pick at least one model.' }; renderCmp(); return; }
   st.cmp = null; renderCmp();
-  try { const j = await getJSON(cmpURL(loc, S.cmp, Math.min(fetchDays(), 10)), 25000); if (req !== st.req) return; st.cmp = parseCmp(j, S.cmp.slice(), loc); }
+  try { const j = await getJSON(cmpURL(loc, S.cmp, fetchDays()), 25000); if (req !== st.req) return; st.cmp = parseCmp(j, S.cmp.slice(), loc); }
   catch (e) { if (req !== st.req) return; st.cmp = { err: e.message }; }
   renderCmp();
 }
@@ -2538,7 +2544,7 @@ async function loadObs(req) {
 }
 function select(i, scrollTo) {
   const D = st.D; if (!D) return; st.sel = clamp(i, 0, D.N - 1);
-  drawMgOverlay(); renderProfile(); renderGrid(); renderDays(); renderMap();
+  drawMgOverlay(); renderProfile(); renderGrid(); renderDays(); renderMap(); renderHodo();
   if (scrollTo) $('#profPanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 function setLocation(loc) { st.loc = loc; store.set('jw.loc', loc); st.mapKey = null; closeResults(); $('#q').value = ''; loadAll(); }
