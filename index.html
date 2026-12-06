@@ -314,10 +314,10 @@ button,input,select{font:inherit;color:inherit}
 .scale .sticks i{position:absolute;top:1px;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
 .scale .sticks.s2 i{color:var(--faint);font-size:9.5px}
 .scale .su{font-size:10.5px;color:var(--muted);line-height:1.3;margin-top:10px}
-.crit{padding:0 16px 14px}
-.crit summary{cursor:pointer;font-weight:600;font-size:13px;padding:4px 0}
-.crit p{margin:6px 0;font-size:12.5px;color:var(--muted)}
-.crit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 20px;font-size:12.5px}
+.crit{padding:0;font-size:12px}
+.crit summary{cursor:pointer;font-weight:600;font-size:12px;padding:2px 0;color:var(--text)}
+.crit p{margin:6px 0;font-size:12px;color:var(--muted)}
+.crit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 20px;font-size:12px}
 .crit ul{margin:4px 0 0;padding-left:18px;color:var(--muted)}
 @media(max-width:820px){.crit-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -338,7 +338,6 @@ button,input,select{font:inherit;color:inherit}
   <div class="mg-foot">
     <div class="legend" id="mgLegend"></div>
   </div>
-  <details class="crit" id="crit"><summary>How the jump strip is rated</summary><div id="critBody"></div></details>
 </section>
 
 <style>
@@ -370,9 +369,9 @@ button,input,select{font:inherit;color:inherit}
 .sub2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-height:36px}
 @media(max-width:980px){.prof-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="panel" id="profPanel">
+<section class="panel collapsible" id="profPanel" data-c="prof">
   <div class="panel-h">
-    <div><h2>Vertical profile</h2><div class="sub">Sounding and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="profBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Vertical profile</button></h2><div class="sub">Sounding and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
     <div class="tools hourbar">
       <button class="icon-btn" id="hPrev" aria-label="Previous hour"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <input type="range" id="hSlider" min="0" max="1" value="0" aria-label="Forecast hour">
@@ -381,7 +380,7 @@ button,input,select{font:inherit;color:inherit}
       <button class="btn sm" id="hNow">Now</button>
     </div>
   </div>
-  <div class="panel-b">
+  <div class="panel-c" id="profBody"><div class="panel-b">
     <div class="prof-grid">
       <div class="prof-col">
         <div class="sub2"><h3 id="sndTitle">Sounding</h3>
@@ -398,7 +397,7 @@ button,input,select{font:inherit;color:inherit}
       </div>
     </div>
     <div class="tiny faint" style="margin-top:8px">Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
-  </div>
+  </div></div>
 </section>
 
 <section class="panel collapsible" id="sumPanel" data-c="sum">
@@ -462,29 +461,45 @@ button,input,select{font:inherit;color:inherit}
 :root.dark .sky .clr{fill:#c9ced6}
 .stn .input{width:84px;height:30px;text-transform:uppercase;font-size:13px}
 #mapPanel{display:flex;flex-direction:column}
+#mapBody{flex:1;display:flex;flex-direction:column}
+#mapCtl:empty{display:none}
+.mctl{display:grid;gap:8px;padding:10px 16px 12px;border-bottom:1px solid var(--border);font-size:12.5px}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.mrow .ml{font-family:'Roboto Condensed','Arial Narrow','Inter',sans-serif;font-weight:700;font-size:14px;min-width:96px}
+.mrow .ml2{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500;margin-left:4px}
+.mrow .mv{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mrow .mv.w{min-width:88px}
+.mrow .mv .u2{display:block;margin:0;font-size:10.5px}
+.mrow .input{width:76px;height:30px;font-size:13px}
+.stepb{width:30px;height:30px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface);font-size:16px;font-weight:600;line-height:1;cursor:pointer;color:var(--text)}
+.stepb:hover{background:var(--surface-2)}
+.stepb:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.tgt{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#dc3c3d 0 22%,#fff 23% 45%,#dc3c3d 46% 70%,#fff 71%);box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:grab}
+.alt-lbl{font:700 10.5px var(--font);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;white-space:nowrap}
+#map.pick,#map.pick .leaflet-interactive{cursor:crosshair}
 #map{flex:1;min-height:420px;border-radius:0 0 var(--r) var(--r);position:relative;z-index:0}
 .leaflet-container{font:12px/1.4 var(--font);background:var(--surface-2)}
-.spot-lbl{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
+.spot-lbl{width:max-content;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
 @media(max-width:1020px){.two{grid-template-columns:minmax(0,1fr)}.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="two">
-  <section class="panel" id="obsPanel">
+  <section class="panel collapsible" id="obsPanel" data-c="obs">
     <div class="panel-h">
-      <div><h2>METAR and TAF</h2><div class="sub" id="obsSub">Observed and forecast airport weather</div></div>
+      <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="obsBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>METAR and TAF</button></h2><div class="sub" id="obsSub">Observed and forecast airport weather</div></div>
       <div class="tools">
         <button class="chip" id="tMetar2" aria-pressed="false" title="Show the latest METAR next to the model values in Current conditions">Show in Current conditions</button>
         <label class="stn"><span class="tiny faint">METAR</span><input class="input" id="metarId" maxlength="4" aria-label="METAR station"></label>
         <label class="stn"><span class="tiny faint">TAF</span><input class="input" id="tafId" maxlength="4" aria-label="TAF station"></label>
       </div>
     </div>
-    <div class="panel-b" id="obsBody"></div>
+    <div class="panel-c"><div class="panel-b" id="obsBody"></div></div>
   </section>
-  <section class="panel" id="mapPanel">
+  <section class="panel collapsible" id="mapPanel" data-c="map">
     <div class="panel-h">
-      <div><h2>Dropzone map</h2><div class="sub" id="mapSub">Estimated exit point and jump run for the selected hour</div></div>
+      <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="mapBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Dropzone map</button></h2><div class="sub" id="mapSub">Estimated exit point and jump run for the selected hour</div></div>
       <div class="tools"><div class="seg" id="mapLayer" role="group" aria-label="Map layer"><button data-v="sat">Satellite</button><button data-v="map">Map</button></div></div>
     </div>
-    <div id="map"></div>
+    <div class="panel-c" id="mapBody"><div id="mapCtl"></div><div id="map"></div></div>
   </section>
 </div>
 
@@ -515,6 +530,7 @@ button,input,select{font:inherit;color:inherit}
 <footer class="foot" id="foot">
   <div><b>Guidance only.</b> Models and estimates can be wrong. Your DZ, S&amp;TA and pilot make the call.</div>
   <div>Forecasts: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (free for non-commercial use), models from NOAA NCEP, ECMWF, DWD, ECCC and others. Observations: <a href="https://aviationweather.gov/" rel="noopener">NOAA Aviation Weather Center</a> and <a href="https://www.weather.gov/documentation/services-web-api" rel="noopener">NWS API</a>. Search: Open-Meteo geocoding. Map tiles: Esri, OpenStreetMap contributors.</div>
+  <details class="crit" id="crit"><summary>How the jump strip is rated</summary><div id="critBody"></div></details>
   <div id="footMeta" class="faint"></div>
 </footer>
 </main>
@@ -575,7 +591,7 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 /* ---------- reference data ---------- */
 // Coordinates and field elevations from FAA airport records (AirNav / AOPA / SkyVector), Dec 2026.
 const PRESETS = [
-  { id: 'skydive-utah', name: 'Skydive Utah', place: 'Bolinder Field-Tooele Valley Airport (KTVY), Erda, Utah', lat: 40.612556, lon: -112.350778, elevFt: 4322, metar: 'KTVY', taf: ['KTVY', 'KSLC'] },
+  { id: 'skydive-utah', name: 'Skydive Utah', place: 'Bolinder Field-Tooele Valley Airport (KTVY), Erda, Utah', lat: 40.612556, lon: -112.350778, elevFt: 4322, metar: 'KTVY', taf: ['KTVY', 'KSLC'], jrAxis: 0 },   // jump run north or south, parallel to runway 17/35
   { id: 'skydive-the-wasatch', name: 'Skydive the Wasatch', place: 'Nephi Municipal Airport (U14), Nephi, Utah', lat: 39.736583, lon: -111.870056, elevFt: 5022, metar: 'KU14', taf: ['KU14', 'KPVU', 'KSLC'] },
   { id: 'skydive-perris', name: 'Skydive Perris', place: 'Perris Valley Airport (L65), Perris, California', lat: 33.764639, lon: -117.219, elevFt: 1413, metar: 'KRIV', taf: ['KRIV', 'KONT'] },
   { id: 'skydive-elsinore', name: 'Skydive Elsinore', place: 'Skylark Airport (CA89), Lake Elsinore, California', lat: 33.632978, lon: -117.301572, elevFt: 1262, metar: 'KF70', taf: ['KRIV', 'KONT'] }
@@ -628,7 +644,8 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
+const MAP_BETA = /*MAP_BETA*/false;   // interactive spot planner, preview builds only
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -670,7 +687,7 @@ const DEF = {
   cmpChart: 'wind',   // comparison chart shown: 'wind', 'gust', 'exit', 'temp', 'cloud', 'prob'
   metarCmp: false,    // show the latest METAR beside the model values in Current conditions
   sfcShow: { temp: true, dew: true, wind: true, gust: true, precip: true, pres: true },  // surface chart series
-  open: { now: true, sum: true, grid: false, cmp: true }   // collapsible sections: true = expanded
+  open: { now: true, prof: true, sum: true, grid: false, obs: true, map: true, cmp: true }   // collapsible sections: true = expanded
 };
 const saved = store.get('jw.settings', {});
 const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}), sfcShow: Object.assign({}, DEF.sfcShow, saved.sfcShow || {}), open: Object.assign({}, DEF.open, saved.open || {}) });
@@ -1432,8 +1449,8 @@ const MG = { L: 62, R: 72 };
 function mgLayout(D, W) {
   const panels = [
     { id: 'hdr', h: 36 }, { id: 'jump', h: tlAligned(D) ? 0 : 11 },
-    { id: 'air', h: 340, title: 'Aloft' },
-    { id: 'sfc', h: 238, title: 'Surface' }
+    { id: 'air', h: 340, title: 'Sky Aloft Conditions' },
+    { id: 'sfc', h: 238, title: 'Surface Conditions' }
   ];
   let y = 0; panels.forEach(p => { p.y0 = y; p.top = y + (p.title ? 22 : 0); p.bot = y + p.h; y += p.h + (p.title ? 10 : 2); });
   const cw = (W - MG.L - MG.R) / D.N;
@@ -1485,6 +1502,7 @@ function panelFrame(x, D, lay, p, ticks, fmt, yv, opts = {}) {
   ticks.forEach(t => { const y = Math.round(yv(t)) + .5; if (y < p.top - 1 || y > p.bot + 1) return; x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.fillText(fmt(t), L - 8, y); });
   // title row
   x.textAlign = 'left'; x.font = TFONT(14); x.fillStyle = CV['--text']; x.fillText(p.titleText || p.title, L, p.y0 + 10);
+  if (p.hint) { const tw0 = x.measureText(p.titleText || p.title).width; x.font = FONT(500, 11); x.fillStyle = CV['--faint']; x.fillText(p.hint, L + tw0 + 12, p.y0 + 10); }
   if (opts.legend) { let lx = L + x.measureText(p.titleText || p.title).width + 16; x.font = FONT(500, 11); opts.legend.forEach(([c, t, dash]) => { x.strokeStyle = c; x.fillStyle = c; x.lineWidth = 2.5; if (dash) x.setLineDash([4, 3]); x.beginPath(); x.moveTo(lx, p.y0 + 10); x.lineTo(lx + 14, p.y0 + 10); x.stroke(); x.setLineDash([]); x.fillStyle = CV['--muted']; x.fillText(t, lx + 19, p.y0 + 10); lx += 19 + x.measureText(t).width + 14; }); }
   if (opts.unit) { x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.fillText(opts.unit, L - 8, p.y0 + 10); }
   if (opts.sec && S.u2) { x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.globalAlpha = .85; x.textAlign = 'left'; x.textBaseline = 'middle'; ticks.forEach(t => { const y = yv(t); if (y < p.top + (opts.secSkipTop || 0) || y > p.bot + 1) return; x.fillText(opts.sec(t), W - R + 8, y); }); if (opts.secUnit) x.fillText(opts.secUnit, W - R + 8, p.y0 + 10); x.globalAlpha = 1; }
@@ -1497,7 +1515,7 @@ function line(x, D, X, yv, arr, color, w = 2, dash) {
 function panelAir(x, D, lay, X, X0) {
   const p = lay.P.air, { L, R } = MG, W = lay.W, N = D.N, G = D.G, top = S.airTopFt, ph = p.bot - p.top;
   const yA = ft => p.bot - ft / top * ph; p.yA = yA;
-  p.titleText = 'Aloft: ' + ({ clouds: 'cloud cover', temp: 'temperature', wind: 'wind speed' })[S.fill] + (S.iso ? ', isotherms' : '') + (S.barbs ? ', wind barbs (kt)' : '');
+  p.hint = ({ clouds: 'cloud cover', temp: 'temperature', wind: 'wind speed' })[S.fill] + (S.iso ? ' · isotherms' : '') + (S.barbs ? ' · wind barbs (kt)' : '');
   x.fillStyle = CV['--sky']; x.fillRect(L, p.top, W - L - R, ph);
   const ticks = altTicksFt(top, 6);
   panelFrame(x, D, lay, p, ticks, v => kAft(v), yA, { unit: U.aU() + ' AGL' });
@@ -1576,7 +1594,6 @@ function panelAir(x, D, lay, X, X0) {
   x.restore();
   // ground
   x.strokeStyle = CV['--muted']; x.lineWidth = 2; x.beginPath(); x.moveTo(L, p.bot); x.lineTo(W - R, p.bot); x.stroke();
-  haloText(x, 'SFC', L - 8, p.bot - 7, CV['--muted'], 'right', FONT(700, 10));
 }
 function contour(F, N, nR, lv) {
   const out = [];
@@ -1622,8 +1639,8 @@ function panelSfc(x, D, lay, X, X0) {
   const showT = sh.temp || sh.dew, showW = sh.wind || sh.gust;
   const fmtT = v => (Number.isInteger(v) ? v : v.toFixed(1)) + '°', fmtW = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
   // title row and axis units
-  x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = TFONT(14); x.fillStyle = CV['--text']; x.fillText('Surface', L, p.y0 + 10);
-  const tw = x.measureText('Surface').width; x.font = FONT(500, 11); x.fillStyle = CV['--faint'];
+  x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = TFONT(14); x.fillStyle = CV['--text']; x.fillText('Surface Conditions', L, p.y0 + 10);
+  const tw = x.measureText('Surface Conditions').width; x.font = FONT(500, 11); x.fillStyle = CV['--faint'];
   const hint = 'left axis temperature · right axis wind · bars precipitation · dotted line pressure';
   if (L + tw + 14 + x.measureText(hint).width < W - R - 8) x.fillText(hint, L + tw + 14, p.y0 + 10);
   const unitPair = (prim, secU, xr, align) => { x.font = FONT(600, 10); const pw = x.measureText(prim).width; x.font = FONT(500, 9.5); const sw = u2 ? x.measureText(secU).width + 4 : 0; x.textAlign = 'left'; const x0 = align === 'right' ? xr - pw - sw : xr; x.font = FONT(600, 10); x.fillStyle = CV['--muted']; x.fillText(prim, x0, p.y0 + 10); if (u2) { x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.fillText(secU, x0 + pw + 4, p.y0 + 10); } };
@@ -2100,6 +2117,7 @@ function metarSky(M, skyText) {
    Map with spot estimate
    ============================================================ */
 function renderMap() {
+  if (MAP_BETA) return renderSpot();
   const el = $('#map'); const L0 = window.L;
   if (!L0) { el.innerHTML = '<div class="empty">The map library could not load. Check your connection.</div>'; return; }
   const loc = st.loc; if (!loc) return;
@@ -2142,6 +2160,126 @@ function renderMap() {
   if (bounds.length > 1) { const bb = L0.latLngBounds(bounds.slice(0, 2)).pad(0.25); if (!st.map.getBounds().contains(bb)) st.map.fitBounds(bb, { maxZoom: 15 }); }
   setTimeout(() => st.map.invalidateSize(), 50);
   return key;
+}
+
+/* ============================================================
+   Spot planner (preview builds only, MAP_BETA): landing target, jump run,
+   exit offsets in 0.1 mi steps, freefall drift path from exit to opening
+   ============================================================ */
+const MI = 1609.344;
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const r1 = v => Math.round(v * 10) / 10;
+const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+// Saved per dropzone. Target and runway axis are kept; jump run choice and offsets reset each day.
+function spotGet(loc) {
+  const all = store.get('jw.spot', {}); let s = Object.assign({}, all[loc.id] || {});
+  if (s.day !== dayKey()) s = { tLat: s.tLat, tLon: s.tLon, axis: s.axis, mode: s.mode === 'manual' ? null : s.mode, day: dayKey() };
+  const pre = PRESETS.find(p => p.id === loc.id);
+  if (!ok(s.axis) && pre && ok(pre.jrAxis)) s.axis = pre.jrAxis;
+  if (!s.mode) s.mode = ok(s.axis) ? 'axis' : 'uppers';
+  return s;
+}
+function spotSet(loc, patch) { const all = store.get('jw.spot', {}); all[loc.id] = Object.assign(spotGet(loc), patch, { day: dayKey() }); store.set('jw.spot', all); }
+function driftPath(P, elev) {
+  const top = S.exitFt, bot = S.deployFt; if (!P || P.length < 3 || top <= bot) return null;
+  const vT = S.fallMph * 1.46667; let sx = 0, sy = 0; const pts = [{ ft: top, x: 0, y: 0 }];
+  for (let ft = top; ft > bot; ft -= 100) {
+    const q = at(P, elev + (ft - 50) * 0.3048); if (!q || !ok(q.u)) return null;
+    const v = (top - ft) < 1000 ? Math.max(60, vT * 0.6) : vT, dt = 100 / v; sx += q.u * dt; sy += q.v * dt;
+    pts.push({ ft: Math.max(bot, ft - 100), x: sx / 3600 * 1852, y: sy / 3600 * 1852 });
+  }
+  return pts;
+}
+const offLL = (o, x, y) => [o[0] + y / 111320, o[1] + x / (111320 * Math.cos(o[0] * deg))];
+function spotCalc(D, loc, sp) {
+  const d = D.der[st.sel], dr = d.drift, path = driftPath(D.prof[st.sel], D.elev);
+  const T = [ok(sp.tLat) ? sp.tLat : loc.lat, ok(sp.tLon) ? sp.tLon : loc.lon];
+  let H;
+  if (sp.mode === 'manual' && ok(sp.hdg)) H = sp.hdg;
+  else if (sp.mode === 'axis' && ok(sp.axis)) { const a = (sp.axis % 360 + 360) % 360, b = (a + 180) % 360; H = dr ? (angDiff(a, dr.avgFrom) <= angDiff(b, dr.avgFrom) ? a : b) : a; }
+  else H = dr ? dr.avgFrom : (ok(sp.axis) ? sp.axis : 0);
+  H = Math.round(H) % 360;
+  const h = [Math.sin(H * deg), Math.cos(H * deg)], n = [Math.cos(H * deg), -Math.sin(H * deg)];
+  const Dv = path ? [path[path.length - 1].x, path[path.length - 1].y] : [0, 0];
+  // auto: put the opening point over the target
+  const autoAlong = r1(-(Dv[0] * h[0] + Dv[1] * h[1]) / MI) + 0, autoAcross = r1(-(Dv[0] * n[0] + Dv[1] * n[1]) / MI) + 0;
+  const along = ok(sp.along) ? sp.along : autoAlong, across = ok(sp.across) ? sp.across : autoAcross;
+  const E = offLL(T, (along * h[0] + across * n[0]) * MI, (along * h[1] + across * n[1]) * MI);
+  const pts = path ? path.map(p => ({ ft: p.ft, ll: offLL(E, p.x, p.y) })) : null;
+  const O = pts ? pts[pts.length - 1].ll : E;
+  return { T, H, E, O, pts, along, across, autoAlong, autoAcross, dr, canopyM: hav(O[0], O[1], T[0], T[1]), driftM: Math.hypot(Dv[0], Dv[1]) };
+}
+const alongTxt = v => Math.abs(v) < 0.05 ? 'over target' : Math.abs(v).toFixed(1) + ' mi ' + (v > 0 ? 'after' : 'before');
+const acrossTxt = v => Math.abs(v) < 0.05 ? 'on line' : Math.abs(v).toFixed(1) + ' mi ' + (v > 0 ? 'right' : 'left');
+function renderSpotCtl(sp, c) {
+  const el = $('#mapCtl'); if (!el) return;
+  const km = v => S.u2 ? '<span class="u2">' + (Math.abs(v) * 1.609344).toFixed(2) + ' km</span>' : '';
+  el.innerHTML = '<div class="mctl">' +
+    '<div class="mrow"><span class="ml">Jump run</span><div class="seg" id="jrMode" role="group" aria-label="Jump run direction"><button data-v="uppers" title="Fly straight into the winds aloft">Uppers</button><button data-v="axis" title="Fly along the runway axis, in the direction closest to into the uppers">Runway</button><button data-v="manual">Manual</button></div>' +
+    '<button class="stepb" data-jr="-5" aria-label="Turn jump run left 5 degrees">−</button><b class="mv">' + (c ? String(c.H).padStart(3, '0') + '°' : '-') + '</b><button class="stepb" data-jr="5" aria-label="Turn jump run right 5 degrees">+</button>' +
+    '<label class="ml2">Axis <input class="input" id="jrAxis" type="number" min="0" max="359" step="10" value="' + (ok(sp.axis) ? String(Math.round(sp.axis)).padStart(3, '0') : '') + '" placeholder="e.g. 170"></label></div>' +
+    '<div class="mrow"><span class="ml">Exit point</span><span class="ml2">Along</span><button class="stepb" data-off="along" data-d="-0.1" aria-label="Move exit point 0.1 mile earlier">−</button><b class="mv w">' + (c ? alongTxt(c.along) + km(c.along) : '-') + '</b><button class="stepb" data-off="along" data-d="0.1" aria-label="Move exit point 0.1 mile later">+</button>' +
+    '<span class="ml2">Across</span><button class="stepb" data-off="across" data-d="-0.1" aria-label="Move exit point 0.1 mile left">−</button><b class="mv w">' + (c ? acrossTxt(c.across) + km(c.across) : '-') + '</b><button class="stepb" data-off="across" data-d="0.1" aria-label="Move exit point 0.1 mile right">+</button>' +
+    '<span class="tiny faint">' + (c && !ok(sp.along) && !ok(sp.across) ? 'auto: opens over the target' : 'set by you') + '</span><button class="btn sm" id="spotAuto">Auto</button></div>' +
+    '<div class="mrow"><span class="ml">Landing target</span><button class="btn sm' + (st.tgtPick ? ' primary' : '') + '" id="tgtPick">' + (st.tgtPick ? 'Click the map' : 'Place on map') + '</button><button class="btn sm ghost" id="tgtReset">Use airport</button><span class="tiny faint">or drag the target</span></div></div>';
+  $$('#jrMode button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === sp.mode)); b.onclick = () => { spotSet(st.loc, { mode: b.dataset.v, hdg: b.dataset.v === 'manual' && c ? c.H : sp.hdg }); renderMap(); }; });
+  $$('[data-jr]', el).forEach(b => b.onclick = () => { if (!c) return; spotSet(st.loc, { mode: 'manual', hdg: (c.H + +b.dataset.jr + 360) % 360 }); renderMap(); });
+  $$('[data-off]', el).forEach(b => b.onclick = () => { if (!c) return; const k = b.dataset.off; spotSet(st.loc, { along: c.along, across: c.across, [k]: r1(c[k] + +b.dataset.d) }); renderMap(); });
+  $('#spotAuto').onclick = () => { spotSet(st.loc, { along: null, across: null }); renderMap(); };
+  $('#jrAxis').onchange = e => { const v = parseFloat(e.target.value); spotSet(st.loc, { axis: ok(v) ? ((v % 360) + 360) % 360 : null, mode: ok(v) ? 'axis' : sp.mode }); renderMap(); };
+  $('#tgtPick').onclick = () => { st.tgtPick = !st.tgtPick; renderMap(); };
+  $('#tgtReset').onclick = () => { spotSet(st.loc, { tLat: null, tLon: null }); st.tgtPick = false; renderMap(); };
+}
+function renderSpot() {
+  const el = $('#map'); const L0 = window.L;
+  if (!L0) { el.innerHTML = '<div class="empty">The map library could not load. Check your connection.</div>'; return; }
+  const loc = st.loc; if (!loc) return;
+  if (!st.map) {
+    st.map = L0.map(el, { zoomControl: true, scrollWheelZoom: false });
+    st.mapLayers = { sat: L0.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }), map: L0.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }) };
+    st.mapGroup = L0.layerGroup().addTo(st.map);
+    st.map.on('click', e => { if (!st.tgtPick) return; st.tgtPick = false; spotSet(st.loc, { tLat: e.latlng.lat, tLon: e.latlng.lng }); renderMap(); });
+    if (window.ResizeObserver) new ResizeObserver(debounce(() => st.map && st.map.invalidateSize(), 120)).observe(el);
+  }
+  Object.entries(st.mapLayers).forEach(([k, l]) => { if (k === S.mapLayer) { if (!st.map.hasLayer(l)) l.addTo(st.map); } else if (st.map.hasLayer(l)) st.map.removeLayer(l); });
+  el.classList.toggle('pick', !!st.tgtPick);
+  const g = st.mapGroup; g.clearLayers();
+  const D = st.D, sp = spotGet(loc), c = D ? spotCalc(D, loc, sp) : null;
+  renderSpotCtl(sp, c);
+  const ctr = [loc.lat, loc.lon], T = c ? c.T : [ok(sp.tLat) ? sp.tLat : loc.lat, ok(sp.tLon) ? sp.tLon : loc.lon];
+  const lbl = (ll, html, anchor) => L0.marker(ll, { interactive: false, icon: L0.divIcon({ className: '', html: '<div class="spot-lbl">' + html + '</div>', iconAnchor: anchor || [-10, 10] }) }).addTo(g);
+  if (hav(T[0], T[1], ctr[0], ctr[1]) > 30) L0.circleMarker(ctr, { radius: 5, color: '#fff', weight: 1.5, fillColor: '#5d636d', fillOpacity: 1 }).bindTooltip('Airport reference point', { direction: 'top' }).addTo(g);
+  if (st.stnPos && hav(loc.lat, loc.lon, st.stnPos.lat, st.stnPos.lon) > 300) L0.circleMarker([st.stnPos.lat, st.stnPos.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#5d636d', fillOpacity: 1 }).bindTooltip('METAR ' + esc(st.stnPos.id), { direction: 'top' }).addTo(g);
+  let bounds = [T], sub = 'Landing target, jump run, exit point and freefall drift for the selected hour';
+  if (c) {
+    const a = dest(c.E[0], c.E[1], (c.H + 180) % 360, 1.0 * MI), b = dest(c.E[0], c.E[1], c.H, 0.6 * MI);
+    L0.polyline([a, b], { color: '#ffffff', weight: 6, opacity: .8, interactive: false }).addTo(g);
+    L0.polyline([a, b], { color: '#16181d', weight: 2.5, interactive: false }).addTo(g);
+    const tip = dest(b[0], b[1], (c.H + 180) % 360, 90), l1 = dest(tip[0], tip[1], (c.H + 90) % 360, 38), l2 = dest(tip[0], tip[1], (c.H + 270) % 360, 38);
+    L0.polygon([b, l1, l2], { color: '#16181d', weight: 1, fillColor: '#16181d', fillOpacity: 1, interactive: false }).addTo(g);
+    lbl(a, 'Jump run ' + String(c.H).padStart(3, '0') + '°', [-10, 22]);
+    if (c.pts) {
+      const ll = c.pts.map(p => p.ll);
+      L0.polyline([c.O, T], { color: '#ffffff', weight: 2, dashArray: '4 6', opacity: .9, interactive: false }).addTo(g);
+      L0.polyline(ll, { color: '#ffffff', weight: 6, opacity: .75, interactive: false }).addTo(g);
+      L0.polyline(ll, { color: CV['--accent'], weight: 3, interactive: false }).addTo(g);
+      const tick = metric() ? 600 / 0.3048 : 2000;
+      c.pts.forEach(p => { if (p.ft % tick !== 0 || p.ft >= S.exitFt || p.ft <= S.deployFt) return; L0.circleMarker(p.ll, { radius: 3, color: '#fff', weight: 1.5, fillColor: CV['--accent'], fillOpacity: 1 }).bindTooltip(kAft(p.ft) + ' AGL', { direction: 'right' }).addTo(g); L0.marker(p.ll, { interactive: false, icon: L0.divIcon({ className: '', html: '<div class="alt-lbl">' + kAft(p.ft) + '</div>', iconAnchor: [-6, 6] }) }).addTo(g); });
+      L0.circleMarker(c.O, { radius: 6, color: CV['--accent'], weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(g);
+      lbl(c.O, 'Open ' + kAft(S.deployFt) + ' · ' + fD(c.canopyM) + ' to target');
+      bounds = bounds.concat(ll);
+    }
+    L0.circleMarker(c.E, { radius: 7, color: '#fff', weight: 2.5, fillColor: '#0aac23', fillOpacity: 1 }).addTo(g);
+    lbl(c.E, 'Exit ' + kAft(S.exitFt) + ' · ' + alongTxt(c.along) + (Math.abs(c.across) >= 0.05 ? ', ' + acrossTxt(c.across) : ''));
+    bounds = bounds.concat([c.E]);
+    sub = D.tz.dh(D.t[st.sel]) + ': jump run ' + String(c.H).padStart(3, '0') + '°' + (c.dr ? ', uppers ' + fW(c.dr.avgKn) + ' from ' + fDir(c.dr.avgFrom) + ', freefall drift ' + fD(c.driftM) + ' to ' + card16(c.dr.brgTo) : '') + ', opening ' + fD(c.canopyM) + ' from the target';
+  }
+  const tm = L0.marker(T, { draggable: true, keyboard: true, title: 'Landing target (drag to move)', icon: L0.divIcon({ className: '', html: '<div class="tgt"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(g);
+  tm.on('dragend', e => { const p = e.target.getLatLng(); spotSet(loc, { tLat: p.lat, tLon: p.lng }); renderMap(); });
+  $('#mapSub').textContent = sub;
+  if (st.mapKey !== loc.id) { st.mapKey = loc.id; st.map.setView(T, 14); st.mapFit = true; }
+  if (st.mapFit && bounds.length > 1) { st.mapFit = false; st.map.fitBounds(L0.latLngBounds(bounds).pad(0.45), { maxZoom: 16 }); }
+  setTimeout(() => st.map.invalidateSize(), 50);
 }
 
 /* ============================================================
@@ -2418,21 +2556,28 @@ function syncControls() {
   applyCollapsibles();
 }
 /* collapsible sections: header click toggles, state kept in S.open */
+// METAR and TAF and the map collapse together while they sit side by side
+const pairSide = () => getComputedStyle($('.two')).gridTemplateColumns.split(' ').length > 1;
+const PAIR = ['obs', 'map'];
+function isOpen(k) { return PAIR.includes(k) && pairSide() ? S.open.obs !== false : S.open[k] !== false; }
 function applyCollapsibles() {
-  $$('.panel.collapsible').forEach(p => { const open = S.open[p.dataset.c] !== false; p.classList.toggle('closed', !open); const b = $('.ph-tog', p); if (b) b.setAttribute('aria-expanded', String(open)); });
+  $$('.panel.collapsible').forEach(p => { const open = isOpen(p.dataset.c); p.classList.toggle('closed', !open); const b = $('.ph-tog', p); if (b) b.setAttribute('aria-expanded', String(open)); });
 }
 function onExpand(k) {
   if (k === 'cmp') { renderCmp(); return; }
   if (k === 'now') { renderNow(); return; }
+  if (k === 'map' || k === 'obs') { renderObs(); if (st.map) setTimeout(() => { st.map.invalidateSize(); renderMap(); }, 30); else renderMap(); return; }
   if (!st.D) return;
-  if (k === 'sum') renderSummary(); else if (k === 'grid') renderGrid();
+  if (k === 'sum') renderSummary(); else if (k === 'grid') renderGrid(); else if (k === 'prof') renderProfile();
 }
 function initCollapsibles() {
   $$('.panel.collapsible').forEach(p => $('.panel-h', p).addEventListener('click', e => {
     const path = e.composedPath ? e.composedPath() : [];
     if (!e.target.isConnected || path.some(n => n.classList && n.classList.contains('tools')) || e.target.closest('.tools, a, input, select')) return;
     if (!e.target.closest('.ph-tog') && String(getSelection && getSelection()).length) return;
-    const k = p.dataset.c; S.open[k] = S.open[k] === false; saveS(); applyCollapsibles(); if (S.open[k]) onExpand(k);
+    const k = p.dataset.c, now = !isOpen(k);
+    if (PAIR.includes(k) && pairSide()) PAIR.forEach(q => { S.open[q] = now; }); else S.open[k] = now;
+    saveS(); applyCollapsibles(); if (now) { onExpand(k); if (PAIR.includes(k) && pairSide()) onExpand(k === 'obs' ? 'map' : 'obs'); }
   }));
 }
 /* location and daily timeline stick under the toolbar while scrolling (wider screens only) */
@@ -2554,7 +2699,7 @@ function boot() {
   const last = store.get('jw.loc', null);
   st.loc = last && ok(last.lat) ? (PRESETS.find(p => p.id === last.id) || last) : (PRESETS.find(p => p.id === DEFAULT_LOCATION) || PRESETS[0]);
   let lastW = 0;
-  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderDays(); renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
+  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; applyCollapsibles(); if (st.D) { renderDays(); renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
   ro.observe(document.body);
   loadAll();
   // canvas titles use Roboto Condensed: redraw once the web font is ready
