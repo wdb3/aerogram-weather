@@ -14,7 +14,7 @@
   IDEA: a pilot's briefing board: one shared time axis, everything lines up under it.
   PICTURE: the combined meteogram and airgram, then the vertical profile for the chosen hour.
   COLOUR and TYPE: white or near-black ground, hairline borders, one blue accent; Inter with tabular figures.
-  LAYOUT: sticky toolbar, now cards, day strip, meteogram, profile row, aloft grid, METAR/TAF and map, model comparison.
+  LAYOUT: sticky toolbar, now cards, day strip, meteogram (aloft over surface), profile row, conditions summary, aloft grid, METAR/TAF and map, model comparison.
 */
 :root{
   color-scheme: light;
@@ -105,6 +105,20 @@ button,input,select{font:inherit;color:inherit}
 .empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13px}
 .u2{color:var(--faint);font-size:.82em;font-weight:500;margin-left:5px;white-space:nowrap}
 .tip .u2{display:block;margin:0;font-size:11px}
+/* collapsible sections */
+.panel.collapsible>.panel-h{cursor:pointer}
+.panel.collapsible>.panel-h .tools{cursor:auto}
+.ph-tog{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;border-radius:6px;font:inherit;color:inherit}
+.ph-tog:focus-visible{box-shadow:0 0 0 3px var(--ring)}
+.ph-tog .chev{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;flex:none}
+.panel.closed .ph-tog .chev{transform:rotate(-90deg)}
+.panel.closed>.panel-h{border-bottom:0}
+.panel.closed>.panel-c,.panel.closed>.panel-h .tools{display:none}
+.lchip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);font-size:12px;font-weight:500;color:var(--text);cursor:pointer;transition:background .15s,opacity .15s}
+.lchip:hover{background:var(--surface-2)}
+.lchip:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.lchip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.legend .lchip i{margin-right:0}
 </style>
 </head>
 <body>
@@ -221,6 +235,9 @@ button,input,select{font:inherit;color:inherit}
 .tip td:last-child{text-align:right;font-weight:600}
 .tip .sep td{border-top:1px solid var(--border);padding-top:4px}
 .mg-foot{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;align-items:center;padding:10px 16px 14px;border-top:1px solid var(--border)}
+#mgLegend{display:grid;gap:10px;width:100%}
+#mgLegend .lrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#mgLegend .lh{font-weight:600;color:var(--text);margin-right:2px}
 .scale{display:inline-flex;align-items:flex-start;gap:8px;vertical-align:middle}
 .scale .sw{display:inline-block;width:min(300px,60vw)}
 .scale .sbar{display:block;height:11px;border-radius:3px}
@@ -237,7 +254,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <section class="panel" id="mgPanel">
   <div class="panel-h">
-    <div><h2>Meteogram and airgram</h2><div class="sub">One time axis: temperature, clouds and wind aloft, precipitation, surface wind, pressure. Click any hour to load its profile.</div></div>
+    <div><h2>Meteogram and airgram</h2><div class="sub">One time axis: jump strip, conditions aloft, then surface temperature, wind, precipitation and pressure. Click any hour to load its profile.</div></div>
     <div class="tools">
       <span class="tiny faint">Aloft fill</span>
       <div class="seg" id="fillSeg" role="group" aria-label="Airgram fill">
@@ -256,8 +273,12 @@ button,input,select{font:inherit;color:inherit}
 </section>
 
 <style>
-.prof-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}
-.prof-side{display:grid;grid-template-rows:auto 1fr;gap:16px}
+.prof-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.prof-col{display:flex;flex-direction:column}
+.wt-wrap{flex:1;overflow-x:auto}
+.wt-wrap #wtbl{height:100%}
+.sum-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:16px 28px;align-items:start}
+@media(max-width:860px){.sum-grid{grid-template-columns:minmax(0,1fr)}}
 .fig{position:relative}
 .fig canvas{display:block;width:100%}
 .hourbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -278,12 +299,12 @@ button,input,select{font:inherit;color:inherit}
 .wtbl tr.fz td{box-shadow:inset 0 2px 0 var(--s-fz)}
 .wtbl td.cl{position:relative}
 .wtbl td .cb{display:inline-block;height:6px;border-radius:2px;background:rgba(var(--cloud),.55);vertical-align:middle;margin-right:6px}
-.sub2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.sub2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-height:36px}
 @media(max-width:980px){.prof-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="panel" id="profPanel">
   <div class="panel-h">
-    <div><h2>Vertical profile</h2><div class="sub">Sounding, hodograph and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
+    <div><h2>Vertical profile</h2><div class="sub">Sounding and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
     <div class="tools hourbar">
       <button class="icon-btn" id="hPrev" aria-label="Previous hour"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <input type="range" id="hSlider" min="0" max="1" value="0" aria-label="Forecast hour">
@@ -292,26 +313,36 @@ button,input,select{font:inherit;color:inherit}
       <button class="btn sm" id="hNow">Now</button>
     </div>
   </div>
-  <div class="panel-b prof-grid">
-    <div>
-      <div class="sub2"><h3 id="sndTitle">Sounding</h3>
-        <div style="display:flex;gap:8px;align-items:center">
-          <div class="seg" id="sndMode" role="group" aria-label="Diagram type"><button data-v="stuve">Stüve</button><button data-v="skewt">Skew-T</button></div>
-          <div class="seg" id="sndTop" role="group" aria-label="Diagram top"><button data-v="550">550</button><button data-v="500">500</button><button data-v="300">300 hPa</button></div>
+  <div class="panel-b">
+    <div class="prof-grid">
+      <div class="prof-col">
+        <div class="sub2"><h3 id="sndTitle">Sounding</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="seg" id="sndMode" role="group" aria-label="Diagram type"><button data-v="stuve">Stüve</button><button data-v="skewt">Skew-T</button></div>
+            <div class="seg" id="sndTop" role="group" aria-label="Diagram top"><button data-v="550">550</button><button data-v="500">500</button><button data-v="300">300 hPa</button></div>
+          </div>
         </div>
+        <div class="fig"><canvas id="snd"></canvas></div>
       </div>
-      <div class="fig"><canvas id="snd"></canvas></div>
-      <div class="tiny faint" style="margin-top:6px">Red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
-      <div id="sndChips"></div>
+      <div class="prof-col">
+        <div class="sub2"><h3>Winds aloft</h3><span class="tiny faint" id="wtNote"></span></div>
+        <div class="wt-wrap"><table class="tbl wtbl" id="wtbl"></table></div>
+      </div>
     </div>
-    <div class="prof-side">
+    <div class="tiny faint" style="margin-top:8px">Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
+  </div>
+</section>
+
+<section class="panel collapsible" id="sumPanel" data-c="sum">
+  <div class="panel-h">
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="sumBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Conditions summary</button></h2><div class="sub" id="sumSub">For the selected hour</div></div>
+  </div>
+  <div class="panel-c" id="sumBody">
+    <div class="panel-b sum-grid">
+      <div id="sumList"></div>
       <div>
         <div class="sub2"><h3>Hodograph</h3><span class="tiny faint">Rim: direction the wind comes from</span></div>
         <div class="fig"><canvas id="hodo"></canvas></div>
-      </div>
-      <div>
-        <div class="sub2"><h3>Winds aloft</h3><span class="tiny faint" id="wtNote"></span></div>
-        <div class="scroll"><table class="tbl wtbl" id="wtbl"></table></div>
       </div>
     </div>
   </div>
@@ -328,12 +359,12 @@ button,input,select{font:inherit;color:inherit}
 .wg td.sel{outline:2px solid var(--text);outline-offset:-1px}
 .wg th.night{color:var(--faint)}
 </style>
-<section class="panel" id="gridPanel">
+<section class="panel collapsible" id="gridPanel" data-c="grid">
   <div class="panel-h">
-    <div><h2>Winds aloft by hour</h2><div class="sub">Speed and direction every 1,000 ft. Arrows point downwind. Click a column to load that hour.</div></div>
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="gridBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Winds aloft by hour</button></h2><div class="sub">Exact speed and direction every 1,000 ft across hours. Arrows point downwind. Click a column to load that hour.</div></div>
     <div class="tools"><div class="seg" id="gridStep" role="group" aria-label="Grid step"><button data-v="1">1 h</button><button data-v="3">3 h</button></div></div>
   </div>
-  <div class="panel-b scroll" id="gridWrap"></div>
+  <div class="panel-c" id="gridBody"><div class="panel-b scroll" id="gridWrap"></div></div>
 </section>
 
 <style>
@@ -352,7 +383,8 @@ button,input,select{font:inherit;color:inherit}
 .taf-tl .ov2{position:absolute;top:27px;height:12px;border-radius:3px;opacity:.85;font-size:9.5px;color:#fff;font-weight:700;padding-left:4px;line-height:12px;overflow:hidden;white-space:nowrap}
 .stn{display:flex;gap:6px;align-items:center}
 .stn .input{width:84px;height:30px;text-transform:uppercase;font-size:13px}
-#map{height:420px;border-radius:0 0 var(--r) var(--r)}
+#mapPanel{display:flex;flex-direction:column}
+#map{flex:1;min-height:420px;border-radius:0 0 var(--r) var(--r)}
 .leaflet-container{font:12px/1.4 var(--font);background:var(--surface-2)}
 .spot-lbl{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
 @media(max-width:1020px){.two{grid-template-columns:minmax(0,1fr)}.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -378,20 +410,22 @@ button,input,select{font:inherit;color:inherit}
 </div>
 
 <style>
-.cmp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
-.cmp-grid .fig{height:200px}
+.cmp-top{display:flex;overflow-x:auto;padding:2px;margin:-2px -2px 12px}
+.cmp-top .seg,.cmp-top .seg button{flex:none}
 .cmp-grid .fig canvas{position:absolute;inset:0;height:100%}
 .cmp-grid h3{margin-bottom:6px}
-@media(max-width:820px){.cmp-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="panel" id="cmpPanel">
+<section class="panel collapsible" id="cmpPanel" data-c="cmp">
   <div class="panel-h">
-    <div><h2>Model comparison</h2><div class="sub">Raw model output side by side. Wide spread between models means low confidence.</div></div>
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="cmpBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Model comparison</button></h2><div class="sub">Raw model output side by side. Wide spread between models means low confidence.</div></div>
     <div class="tools chips" id="cmpChips"></div>
   </div>
-  <div class="panel-b">
-    <div class="cmp-grid" id="cmpGrid"></div>
-    <div class="tiny faint" id="cmpNote" style="margin-top:12px"></div>
+  <div class="panel-c" id="cmpBody">
+    <div class="panel-b">
+      <div class="cmp-top"><div class="seg" id="cmpChartSeg" role="group" aria-label="Comparison chart"></div></div>
+      <div class="cmp-grid" id="cmpGrid"></div>
+      <div class="tiny faint" id="cmpNote" style="margin-top:12px"></div>
+    </div>
   </div>
 </section>
 
@@ -510,7 +544,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -547,10 +581,13 @@ const DEF = {
   mbUse: true,        // use Meteoblue for surface data when a key is set in Settings
   cmpMb: true,        // show the Meteoblue mLM line in the Open-Meteo comparison
   cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
-  cmpMbModels: ['NEMSGLOBAL', 'HRRR', 'GFS05', 'IFSHRES', 'ICON']
+  cmpMbModels: ['NEMSGLOBAL', 'HRRR', 'GFS05', 'IFSHRES', 'ICON'],
+  cmpChart: 'wind',   // comparison chart shown: 'wind', 'gust', 'exit', 'temp', 'cloud', 'prob'
+  sfcShow: { temp: true, dew: true, wind: true, gust: true, precip: true, pres: true },  // surface chart series
+  open: { sum: true, grid: false, cmp: true }   // collapsible sections: true = expanded
 };
 const saved = store.get('jw.settings', {});
-const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}) });
+const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}), sfcShow: Object.assign({}, DEF.sfcShow, saved.sfcShow || {}), open: Object.assign({}, DEF.open, saved.open || {}) });
 if (!saved.range && saved.days) S.range = saved.days + 'd';
 if (![1, 3].includes(+S.gridStep)) S.gridStep = 1;
 const saveS = () => store.set('jw.settings', S);
@@ -1259,11 +1296,8 @@ const MG = { L: 62, R: 72 };
 function mgLayout(D, W) {
   const panels = [
     { id: 'hdr', h: 36 }, { id: 'jump', h: 18 },
-    { id: 'temp', h: 132, title: 'Temperature' },
     { id: 'air', h: 340, title: 'Aloft' },
-    { id: 'precip', h: 108, title: 'Precipitation' },
-    { id: 'wind', h: 132, title: 'Surface wind' },
-    { id: 'pres', h: 86, title: 'Pressure (MSL)' }
+    { id: 'sfc', h: 238, title: 'Surface' }
   ];
   let y = 0; panels.forEach(p => { p.y0 = y; p.top = y + (p.title ? 22 : 0); p.bot = y + p.h; y += p.h + (p.title ? 10 : 2); });
   const cw = (W - MG.L - MG.R) / D.N;
@@ -1279,10 +1313,10 @@ function renderMG() {
   const { L, R } = MG, cw = lay.cw, N = D.N, s = D.s, P = lay.P;
   const X = i => L + (i + 0.5) * cw, X0 = i => L + i * cw, PW = W - L - R;
   x.clearRect(0, 0, W, lay.H);
-  const yTop = P.jump.top, yBot = P.pres.bot;
+  const yTop = P.jump.top, yBot = P.sfc.bot;
   // night shading
   x.fillStyle = CV['--night'];
-  for (let i = 0; i < N; i++) if (s.is_day[i] === 0) { let j = i; while (j + 1 < N && s.is_day[j + 1] === 0) j++; ['jump', 'temp', 'air', 'precip', 'wind', 'pres'].forEach(id => { const p = P[id]; x.fillRect(X0(i), p.top, (j - i + 1) * cw, p.bot - p.top); }); i = j; }
+  for (let i = 0; i < N; i++) if (s.is_day[i] === 0) { let j = i; while (j + 1 < N && s.is_day[j + 1] === 0) j++; ['jump', 'air', 'sfc'].forEach(id => { const p = P[id]; x.fillRect(X0(i), p.top, (j - i + 1) * cw, p.bot - p.top); }); i = j; }
   // header: days + hour ticks
   x.textBaseline = 'middle';
   D.dayStart.forEach((i0, k) => {
@@ -1299,7 +1333,7 @@ function renderMG() {
   for (let i = 0; i < N; i++) { const r = D.der[i].rate.lvl; if (r === 'night') continue; x.fillStyle = RATE[r].c.startsWith('var') ? CV[RATE[r].c.slice(4, -1)] : RATE[r].c; x.globalAlpha = .9; x.fillRect(X0(i) + (cw > 3 ? .5 : 0), pj.top + 3, Math.max(1, cw - (cw > 3 ? 1 : 0)), pj.h - 6); }
   x.globalAlpha = 1; leftLabel(x, 'Jump', (pj.top + pj.bot) / 2);
   // panels
-  panelTemp(x, D, lay, X); panelAir(x, D, lay, X, X0); panelPrecip(x, D, lay, X, X0); panelWind(x, D, lay, X); panelPres(x, D, lay, X);
+  panelAir(x, D, lay, X, X0); panelSfc(x, D, lay, X, X0);
   // now line
   const nowF = (Date.now() / 1000 - D.t[0]) / 3600;
   if (nowF >= 0 && nowF < N) { const nx = L + (nowF + 0.5) * cw; x.strokeStyle = CV['--text']; x.globalAlpha = .55; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(nx, yTop); x.lineTo(nx, yBot); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Now', nx, yBot + 9, CV['--text'], 'center', FONT(700, 10)); }
@@ -1321,16 +1355,6 @@ function panelFrame(x, D, lay, p, ticks, fmt, yv, opts = {}) {
 function line(x, D, X, yv, arr, color, w = 2, dash) {
   x.strokeStyle = color; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round'; if (dash) x.setLineDash(dash);
   x.beginPath(); let pen = false; for (let i = 0; i < D.N; i++) { const v = arr[i]; if (!ok(v)) { pen = false; continue; } const px = X(i), py = yv(v); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); } x.stroke(); x.setLineDash([]);
-}
-function panelTemp(x, D, lay, X) {
-  const p = lay.P.temp, s = D.s; const t = Array.from(s.temperature_2m, U.t), td = Array.from(s.dew_point_2m, U.t);
-  let mn = Infinity, mx = -Infinity; t.concat(td).forEach(v => { if (ok(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } });
-  if (!isFinite(mn)) { mn = 0; mx = 10; } const pad = Math.max(2, (mx - mn) * .12); mn -= pad; mx += pad;
-  const yv = v => p.bot - 4 - (v - mn) / (mx - mn) * (p.bot - p.top - 8);
-  panelFrame(x, D, lay, p, niceTicks(mn, mx, 4), v => Math.round(v) + '°', yv, { legend: [[CV['--s-temp'], 'Air'], [CV['--s-dew'], 'Dew point']], unit: U.tU(), sec: v => Math.round(S.units.temp === 'F' ? (v - 32) * 5 / 9 : v * 9 / 5 + 32) + '°', secUnit: S.units.temp === 'F' ? '°C' : '°F' });
-  const fz = U.t(0); if (fz > mn && fz < mx) { x.strokeStyle = CV['--s-fz']; x.globalAlpha = .7; x.lineWidth = 1; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(MG.L, yv(fz)); x.lineTo(lay.W - MG.R, yv(fz)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Freezing', lay.W - MG.R - 6, yv(fz) - 8, CV['--s-fz'], 'right', FONT(600, 10)); }
-  line(x, D, X, yv, td, CV['--s-dew'], 2); line(x, D, X, yv, t, CV['--s-temp'], 2.2);
-  p.yv = yv; p.mn = mn; p.mx = mx;
 }
 function panelAir(x, D, lay, X, X0) {
   const p = lay.P.air, { L, R } = MG, W = lay.W, N = D.N, G = D.G, top = S.airTopFt, ph = p.bot - p.top;
@@ -1413,46 +1437,92 @@ function contour(F, N, nR, lv) {
   }
   return out;
 }
-function panelPrecip(x, D, lay, X, X0) {
-  const p = lay.P.precip, s = D.s, cw = lay.cw;
-  let mx = 0; for (let i = 0; i < D.N; i++) if (ok(s.precipitation[i])) mx = Math.max(mx, s.precipitation[i]);
-  const top = U.pr(Math.max(mx * 1.15, 1)); const y0 = p.top + 14;
-  const yv = v => p.bot - v / top * (p.bot - y0);
-  panelFrame(x, D, lay, p, niceTicks(0, top, 3), v => S.units.precip === 'in' ? v.toFixed(2) : v.toFixed(1), yv, { legend: [[CV['--s-rain'], 'Rain'], [CV['--s-snow'], 'Snow'], [CV['--accent'], 'Chance (strip)']], unit: U.prU() + '/h', sec: v => S.units.precip === 'in' ? (v * 25.4).toFixed(1) : (v / 25.4).toFixed(2), secUnit: S.units.precip === 'in' ? 'mm/h' : 'in/h', secSkipTop: 12 });
-  // probability strip
-  const hasProb = Array.prototype.some.call(s.precipitation_probability, ok);
-  for (let i = 0; i < D.N; i++) { const pp = s.precipitation_probability[i]; if (!ok(pp) || pp <= 0) continue; x.fillStyle = CV['--accent']; x.globalAlpha = .1 + .8 * pp / 100; x.fillRect(X0(i), p.top + 1, cw + .4, 8); }
-  x.globalAlpha = 1; if (hasProb) { x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('chance', lay.W - MG.R + 8, p.top + 5); }
-  const bw = Math.max(1, cw * .72);
-  for (let i = 0; i < D.N; i++) { const v = s.precipitation[i]; if (!ok(v) || v < 0.02) continue; const snow = ok(s.snowfall[i]) && s.snowfall[i] > 0.01; x.fillStyle = snow ? CV['--s-snow'] : CV['--s-rain']; const y = yv(U.pr(v)); const hgt = Math.max(1.5, p.bot - y); x.beginPath(); if (x.roundRect && bw > 4) x.roundRect(X(i) - bw / 2, p.bot - hgt, bw, hgt, [2, 2, 0, 0]); else x.rect(X(i) - bw / 2, p.bot - hgt, bw, hgt); x.fill(); }
-  p.yv = yv;
+/* Surface chart: temperature and dew point (left axis), wind and gusts (right axis, from zero),
+   precipitation bars (own scale, peak labelled per day), MSL pressure (own scale, highs and lows labelled).
+   Both axes share the same gridlines so neither needs its own grid. */
+function sfcScales(D, K) {
+  const s = D.s, N = D.N, fdeg = S.units.temp === 'F';
+  let tmn = Infinity, tmx = -Infinity;
+  for (let i = 0; i < N; i++) [s.temperature_2m[i], s.dew_point_2m[i]].forEach(v => { if (ok(v)) { const u = U.t(v); tmn = Math.min(tmn, u); tmx = Math.max(tmx, u); } });
+  if (!isFinite(tmn)) { tmn = 0; tmx = 10; }
+  const pad = fdeg ? 1.5 : 0.8, a = tmn - pad, b = tmx + pad;
+  const tStep = (fdeg ? [2, 5, 10, 20, 25, 50] : [1, 2, 2.5, 5, 10, 20, 25]).find(v => Math.ceil(b / v) - Math.floor(a / v) <= K) || 50;
+  const used = Math.ceil(b / tStep) - Math.floor(a / tStep);
+  const tLo = (Math.floor(a / tStep) - Math.floor((K - used) / 2)) * tStep;
+  let wmx = 0; for (let i = 0; i < N; i++) [s.wind_speed_10m[i], s.wind_gusts_10m[i]].forEach(v => { if (ok(v)) wmx = Math.max(wmx, v); });
+  const wNeed = Math.max(U.w(wmx) * 1.05, U.w(S.limitKt) * 1.06, U.w(10));
+  const wStep = [1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100].find(v => v * K >= wNeed) || 100;
+  const score = K * wStep / wNeed + K * tStep / (b - a) + (K === 3 ? 0.25 : K === 6 ? 0.15 : 0);
+  return { K, tLo, tStep, tHi: tLo + K * tStep, wStep, wTop: K * wStep, score };
 }
-function panelWind(x, D, lay, X) {
-  const p = lay.P.wind, s = D.s, W = lay.W, { L, R } = MG;
-  let mx = 0; for (let i = 0; i < D.N; i++) { if (ok(s.wind_gusts_10m[i])) mx = Math.max(mx, s.wind_gusts_10m[i]); if (ok(s.wind_speed_10m[i])) mx = Math.max(mx, s.wind_speed_10m[i]); }
-  const top = U.w(Math.max(mx * 1.12, S.limitKt * 1.12, 10)); const y0 = p.top + 20;
-  const yv = v => p.bot - v / top * (p.bot - y0);
-  panelFrame(x, D, lay, p, niceTicks(0, top, 4), v => Math.round(v), yv, { legend: [[CV['--s-wind'], 'Wind'], [CV['--s-gust'], 'Gusts']], unit: U.wU(), sec: v => U2.w(U.wInv(v)).split(' ')[0], secUnit: U2.wU(), secSkipTop: 14 });
-  [[S.cautionKt, 'Caution', CV['--warn']], [S.limitKt, 'Limit', CV['--bad']]].forEach(([k, t, c]) => { const y = yv(U.w(k)); x.strokeStyle = c; x.lineWidth = 1.2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); haloText(x, t + ' ' + Math.round(U.w(k)), W - R - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); });
-  // gust band
-  x.fillStyle = CV['--s-gust']; x.globalAlpha = .13; x.beginPath(); let started = false;
-  for (let i = 0; i < D.N; i++) { const g = s.wind_gusts_10m[i]; if (!ok(g)) continue; const px = X(i), py = yv(U.w(g)); if (!started) { x.moveTo(px, py); started = true; } else x.lineTo(px, py); }
-  for (let i = D.N - 1; i >= 0; i--) { const w = s.wind_speed_10m[i]; if (!ok(w)) continue; x.lineTo(X(i), yv(U.w(w))); }
-  x.closePath(); x.fill(); x.globalAlpha = 1;
-  line(x, D, X, yv, Array.from(s.wind_gusts_10m, U.w), CV['--s-gust'], 1.6); line(x, D, X, yv, Array.from(s.wind_speed_10m, U.w), CV['--s-wind'], 2.2);
-  // direction arrows
-  const hs = [1, 2, 3, 4, 6, 8, 12].find(h => h * lay.cw >= 22) || 24;
-  x.strokeStyle = CV['--muted']; x.fillStyle = CV['--muted']; x.lineWidth = 1.4;
-  for (let i = 0; i < D.N; i++) if (D.lh[i] % hs === 0) { const wd = s.wind_direction_10m[i]; if (ok(wd)) drawArrow(x, X(i), p.top + 9, (wd + 180) % 360, 6.5); }
-  p.yv = yv;
-}
-function panelPres(x, D, lay, X) {
-  const p = lay.P.pres, s = D.s; const arr = Array.from(s.pressure_msl, U.p);
-  let mn = Infinity, mx = -Infinity; arr.forEach(v => { if (ok(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }); if (!isFinite(mn)) { mn = 0; mx = 1; }
-  const pad = Math.max(S.units.pres === 'inHg' ? .03 : 1, (mx - mn) * .15); mn -= pad; mx += pad;
-  const yv = v => p.bot - 4 - (v - mn) / (mx - mn) * (p.bot - p.top - 8);
-  panelFrame(x, D, lay, p, niceTicks(mn, mx, 3), v => S.units.pres === 'inHg' ? v.toFixed(2) : Math.round(v), yv, { unit: U.pU(), sec: v => S.units.pres === 'inHg' ? String(Math.round(v / 0.02953)) : (v * 0.02953).toFixed(2), secUnit: S.units.pres === 'inHg' ? 'hPa' : 'inHg' });
-  line(x, D, X, yv, arr, CV['--s-press'], 2);
+function panelSfc(x, D, lay, X, X0) {
+  const p = lay.P.sfc, s = D.s, W = lay.W, { L, R } = MG, N = D.N, cw = lay.cw, sh = S.sfcShow;
+  const yCh = p.top + 1, yAr = p.top + 16, y0 = p.top + 36, y1 = p.bot, ph = y1 - y0;
+  const sc = [4, 5, 3, 6].map(k => sfcScales(D, k)).sort((a, b) => a.score - b.score)[0], K = sc.K;
+  const yT = v => y1 - (v - sc.tLo) / (sc.tHi - sc.tLo) * ph, yW = v => y1 - v / sc.wTop * ph;
+  const fdeg = S.units.temp === 'F', u2 = S.u2;
+  const showT = sh.temp || sh.dew, showW = sh.wind || sh.gust;
+  const fmtT = v => (Number.isInteger(v) ? v : v.toFixed(1)) + '°', fmtW = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+  // title row and axis units
+  x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = FONT(700, 12); x.fillStyle = CV['--text']; x.fillText('Surface', L, p.y0 + 10);
+  const tw = x.measureText('Surface').width; x.font = FONT(500, 11); x.fillStyle = CV['--faint'];
+  const hint = 'left axis temperature · right axis wind · bars precipitation · dotted line pressure';
+  if (L + tw + 14 + x.measureText(hint).width < W - R - 8) x.fillText(hint, L + tw + 14, p.y0 + 10);
+  const unitPair = (prim, secU, xr, align) => { x.font = FONT(600, 10); const pw = x.measureText(prim).width; x.font = FONT(500, 9.5); const sw = u2 ? x.measureText(secU).width + 4 : 0; x.textAlign = 'left'; const x0 = align === 'right' ? xr - pw - sw : xr; x.font = FONT(600, 10); x.fillStyle = CV['--muted']; x.fillText(prim, x0, p.y0 + 10); if (u2) { x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.fillText(secU, x0 + pw + 4, p.y0 + 10); } };
+  if (showT) unitPair(U.tU(), fdeg ? '°C' : '°F', L - 8, 'right');
+  if (showW) unitPair(U.wU(), U2.wU(), W - R + 8, 'left');
+  // shared gridlines and both axes
+  for (let k = 0; k <= K; k++) {
+    const y = Math.round(y1 - k / K * ph) + .5;
+    x.strokeStyle = k === 0 ? CV['--border-strong'] : CV['--grid']; x.lineWidth = 1; x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke();
+    const dy = u2 ? 5.5 : 0;
+    if (showT) { const v = sc.tLo + k * sc.tStep; x.textAlign = 'right'; x.font = FONT(500, 10.5); x.fillStyle = CV['--faint']; x.fillText(fmtT(v), L - 8, y - dy); if (u2) { x.font = FONT(500, 9); x.globalAlpha = .8; x.fillText(Math.round(fdeg ? (v - 32) * 5 / 9 : v * 9 / 5 + 32) + '°', L - 8, y + dy); x.globalAlpha = 1; } }
+    if (showW) { const v = k * sc.wStep; x.textAlign = 'left'; x.font = FONT(500, 10.5); x.fillStyle = CV['--faint']; x.fillText(fmtW(v), W - R + 8, y - dy); if (u2) { x.font = FONT(500, 9); x.globalAlpha = .8; x.fillText(U2.w(U.wInv(v)).split(' ')[0], W - R + 8, y + dy); x.globalAlpha = 1; } }
+  }
+  x.save(); x.beginPath(); x.rect(L, p.top, W - L - R, y1 - p.top + 1); x.clip();
+  // precipitation: chance strip on top, bars from the baseline (own scale, up to half the plot)
+  if (sh.precip) {
+    for (let i = 0; i < N; i++) { const pp = s.precipitation_probability[i]; if (!ok(pp) || pp <= 0) continue; x.fillStyle = CV['--accent']; x.globalAlpha = .1 + .8 * pp / 100; x.fillRect(X0(i), yCh, cw + .4, 7); }
+    x.globalAlpha = 1;
+    let pmx = 0; for (let i = 0; i < N; i++) if (ok(s.precipitation[i])) pmx = Math.max(pmx, s.precipitation[i]);
+    const pTop = Math.max(pmx * 1.1, 1), yP = mm => y1 - Math.min(mm, pTop) / pTop * ph * 0.5, bw = Math.max(1, cw * .72);
+    for (let i = 0; i < N; i++) { const v = s.precipitation[i]; if (!ok(v) || v < 0.02) continue; const snow = ok(s.snowfall[i]) && s.snowfall[i] > 0.01; x.fillStyle = snow ? CV['--s-snow'] : CV['--s-rain']; x.globalAlpha = .72; const hgt = Math.max(1.5, y1 - yP(v)); x.beginPath(); if (x.roundRect && bw > 4) x.roundRect(X(i) - bw / 2, y1 - hgt, bw, hgt, [2, 2, 0, 0]); else x.rect(X(i) - bw / 2, y1 - hgt, bw, hgt); x.fill(); }
+    x.globalAlpha = 1;
+    D.dayStart.forEach((i0, k) => { const i1 = D.dayStart[k + 1] != null ? D.dayStart[k + 1] : N; let bi = -1, bv = 0; for (let i = i0; i < i1; i++) { const v = s.precipitation[i]; if (ok(v) && v > bv) { bv = v; bi = i; } } if (bi >= 0 && bv >= 0.25) haloText(x, fPr(bv, false), X(bi), yP(bv) - 7, CV['--muted'], 'center', FONT(600, 9.5)); });
+  }
+  // wind limits
+  if (showW) [[S.cautionKt, 'Caution', CV['--warn']], [S.limitKt, 'Limit', CV['--bad']]].forEach(([k, t, c]) => { const y = yW(U.w(k)); if (y < y0) return; x.strokeStyle = c; x.lineWidth = 1.1; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); haloText(x, t + ' ' + Math.round(U.w(k)), W - R - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); });
+  // freezing reference
+  const fz = U.t(0); if (showT && fz > sc.tLo && fz < sc.tHi) { const y = yT(fz); x.strokeStyle = CV['--s-fz']; x.globalAlpha = .7; x.lineWidth = 1; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Freezing', L + 6, y - 8, CV['--s-fz'], 'left', FONT(600, 10)); }
+  // pressure (own scale, middle of the plot)
+  if (sh.pres) {
+    const pr = Array.from(s.pressure_msl, v => ok(v) ? U.p(v) : NaN); let qmn = Infinity, qmx = -Infinity, imn = -1, imx = -1, ilast = -1;
+    pr.forEach((v, i) => { if (!ok(v)) return; ilast = i; if (v < qmn) { qmn = v; imn = i; } if (v > qmx) { qmx = v; imx = i; } });
+    if (imn >= 0) {
+      const inHg = S.units.pres === 'inHg', mid = (qmn + qmx) / 2, span = Math.max(qmx - qmn, inHg ? 0.15 : 5);
+      const yQ = v => y0 + ph * 0.42 - (v - mid) / span * ph * 0.5;
+      line(x, D, X, yQ, pr, CV['--muted'], 1.6, [1.5, 3]);
+      const lab = v => inHg ? v.toFixed(2) : String(Math.round(v)), placed = [];
+      x.font = FONT(600, 9.5);
+      const put = (i, dy, al) => { const t = lab(pr[i]), hw = x.measureText(t).width / 2 + 3; let px = X(i); if (al === 'right') px = Math.min(px, W - R - 4) - hw; px = clamp(px, L + hw, W - R - hw); if (placed.some(q => Math.abs(q - px) < 46)) return; placed.push(px); haloText(x, t, px, yQ(pr[i]) + dy, CV['--muted'], 'center', FONT(600, 9.5)); };
+      if (qmx - qmn >= (inHg ? 0.02 : 0.6)) { put(imx, -9); put(imn, 10); }
+      put(ilast, -9, 'right');
+    }
+  }
+  // lines: dew point, temperature, gusts (band to wind), wind
+  const tt = Array.from(s.temperature_2m, U.t), td = Array.from(s.dew_point_2m, U.t), ws = Array.from(s.wind_speed_10m, U.w), wg = Array.from(s.wind_gusts_10m, U.w);
+  if (sh.gust && sh.wind) { x.fillStyle = CV['--s-gust']; x.globalAlpha = .13; x.beginPath(); let st0 = false; for (let i = 0; i < N; i++) { if (!ok(wg[i])) continue; if (!st0) { x.moveTo(X(i), yW(wg[i])); st0 = true; } else x.lineTo(X(i), yW(wg[i])); } for (let i = N - 1; i >= 0; i--) if (ok(ws[i])) x.lineTo(X(i), yW(ws[i])); x.closePath(); x.fill(); x.globalAlpha = 1; }
+  if (sh.dew) line(x, D, X, yT, td, CV['--s-dew'], 1.8);
+  if (sh.temp) line(x, D, X, yT, tt, CV['--s-temp'], 2.2);
+  if (sh.gust) line(x, D, X, yW, wg, CV['--s-gust'], 1.4);
+  if (sh.wind) line(x, D, X, yW, ws, CV['--text'], 2.2);
+  // wind direction row
+  if (sh.wind) { const hs = [1, 2, 3, 4, 6, 8, 12].find(h => h * cw >= 22) || 24; x.strokeStyle = CV['--muted']; x.fillStyle = CV['--muted']; x.lineWidth = 1.4; for (let i = 0; i < N; i++) if (D.lh[i] % hs === 0) { const wd = s.wind_direction_10m[i]; if (ok(wd)) drawArrow(x, X(i), yAr, (wd + 180) % 360, 6.5); } }
+  x.restore();
+  x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
+  if (sh.precip) x.fillText('Chance', L - 8, yCh + 3.5);
+  if (sh.wind) x.fillText('Wind dir', L - 8, yAr);
+  p.yT = yT; p.yW = yW;
 }
 function scaleBar(kind) {
   const temp = kind === 'temp'; const ramp = temp ? T_RAMP : (isDark() ? W_RAMP_D : W_RAMP_L);
@@ -1465,13 +1535,16 @@ function scaleBar(kind) {
   return '<span class="scale"><span class="sw"><span class="sbar" style="background:linear-gradient(90deg,' + stops.join(',') + ')"></span><span class="sticks">' + ticks.map(t => '<i style="left:' + pct(t) + '">' + t + '</i>').join('') + '</span>' +
     (S.u2 ? '<span class="sticks s2">' + ticks.map(t => '<i style="left:' + pct(t) + '">' + t2(t) + '</i>').join('') + '</span>' : '') + '</span><span class="su">' + unit + (S.u2 ? '<br><span class="faint">' + u2 + '</span>' : '') + '</span></span>';
 }
+const SFC_ITEMS = [['temp', 'Temperature', 'var(--s-temp)'], ['dew', 'Dew point', 'var(--s-dew)'], ['wind', 'Wind', 'var(--text)'], ['gust', 'Gusts', 'var(--s-gust)'], ['precip', 'Precipitation', 'linear-gradient(90deg,var(--s-rain) 50%,var(--s-snow) 50%)'], ['pres', 'Pressure', 'repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 5px)']];
 function renderMgLegend() {
   const lg = [];
   lg.push('<span><i class="sq" style="background:var(--good)"></i>Jumpable</span><span><i class="sq" style="background:var(--warn)"></i>Marginal</span><span><i class="sq" style="background:var(--bad)"></i>Hold</span><span><i class="sq" style="background:var(--night);border:1px solid var(--border)"></i>Night</span>');
   if (S.fill === 'clouds') lg.push('<span><i class="sq" style="background:rgba(' + CV['--cloud'] + ',.25)"></i>Thin cloud</span><span><i class="sq" style="background:rgba(' + CV['--cloud'] + ',.9)"></i>Dense cloud</span>');
   else lg.push('<span class="muted">Aloft ' + (S.fill === 'temp' ? 'temperature' : 'wind speed') + ' (white wash = cloud)</span>' + scaleBar(S.fill));
   lg.push('<span><i style="background:var(--s-fz)"></i>Freezing level</span>');
-  $('#mgLegend').innerHTML = lg.join('');
+  const row1 = '<div class="lrow"><span class="lh">Surface</span>' + SFC_ITEMS.map(([k, t, c]) => '<button class="lchip" data-s="' + k + '" aria-pressed="' + !!S.sfcShow[k] + '" title="Show or hide ' + t.toLowerCase() + '"><i style="background:' + c + '"></i>' + t + '</button>').join('') + '<span class="tiny faint">Rain blue, snow violet. Top strip: precipitation chance. Click a series to hide or show it.</span></div>';
+  $('#mgLegend').innerHTML = row1 + '<div class="lrow">' + lg.join('') + '</div>';
+  $$('#mgLegend .lchip').forEach(b => b.onclick = () => { const k = b.dataset.s; S.sfcShow[k] = !S.sfcShow[k]; saveS(); renderMG(); const nb = $('#mgLegend .lchip[data-s="' + k + '"]'); if (nb) nb.focus(); });
   const w = k => Math.round(U.w(k)) + ' ' + U.wU(), x = (inch, mm) => S.units.precip === 'in' ? inch + ' in/h' : mm + ' mm/h';
   $('#critBody').innerHTML = '<p>Each daylight hour gets the worst rating that any rule below triggers. Night hours (sunset to sunrise, per the model) are grey and not rated. Change the wind limits and jump altitudes in Settings.</p><div class="crit-grid">' +
     '<div><b style="color:var(--bad)">Hold</b> if any:<ul><li>Wind above ' + w(S.limitKt) + '</li><li>Gusts above ' + w(S.limitKt) + '</li><li>Precipitation ' + x('0.02', '0.5') + ' or more</li><li>Visibility under ' + (S.units.dist === 'km' ? '4.8 km' : '3 mi') + '</li><li>Model ceiling below ' + fAft(2500) + ' AGL</li><li>Thunderstorm in the model weather code</li>' + (st.mbInfo ? '<li>Thunderstorm probability 40% or more (Meteoblue)</li>' : '') + '</ul></div>' +
@@ -1481,7 +1554,7 @@ function renderMgLegend() {
 function drawMgOverlay() {
   const D = st.D, lay = st.mg; if (!D || !lay) return;
   const ov = $('#mgOv'); const x = ov.getContext('2d'); const dpr = Math.min(window.devicePixelRatio || 1, 2.5); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, lay.W, lay.H);
-  const X = i => MG.L + (i + 0.5) * lay.cw, y0 = lay.P.jump.top, y1 = lay.P.pres.bot;
+  const X = i => MG.L + (i + 0.5) * lay.cw, y0 = lay.P.jump.top, y1 = lay.P.sfc.bot;
   x.strokeStyle = CV['--accent']; x.lineWidth = 2; x.beginPath(); x.moveTo(X(st.sel), y0); x.lineTo(X(st.sel), y1); x.stroke();
   if (st.hover) {
     const hx = X(st.hover.i); x.strokeStyle = CV['--text']; x.globalAlpha = .6; x.lineWidth = 1; x.beginPath(); x.moveTo(hx, y0); x.lineTo(hx, y1); x.stroke(); x.globalAlpha = 1;
@@ -1491,7 +1564,7 @@ function drawMgOverlay() {
 function mgPointer(e, click) {
   const D = st.D, lay = st.mg; if (!D || !lay) return;
   const r = $('#mg').getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
-  if (mx < MG.L || mx > lay.W - MG.R || my < lay.P.jump.top - 4 || my > lay.P.pres.bot) { hideTip(); st.hover = null; drawMgOverlay(); return; }
+  if (mx < MG.L || mx > lay.W - MG.R || my < lay.P.jump.top - 4 || my > lay.P.sfc.bot) { hideTip(); st.hover = null; drawMgOverlay(); return; }
   const i = clamp(Math.floor((mx - MG.L) / lay.cw), 0, D.N - 1);
   const pa = lay.P.air; const alt = (my >= pa.top && my <= pa.bot && D.hasUpper) ? (pa.bot - my) / (pa.bot - pa.top) * S.airTopFt : null;
   st.hover = { i, alt }; drawMgOverlay(); showTip(e.clientX, e.clientY, tipHTML(i, alt));
@@ -1523,11 +1596,14 @@ function renderProfile() {
   const D = st.D; if (!D) return;
   const sl = $('#hSlider'); sl.max = D.N - 1; sl.value = st.sel;
   $('#hLabel').textContent = D.tz.full(D.t[st.sel]);
-  renderSnd(); renderHodo(); renderWT();
+  renderWT(); renderSnd(); renderHodo();
 }
 function renderSnd() {
   const D = st.D, c = $('#snd'); if (!D) return;
-  const W = c.parentElement.clientWidth || 600, narrow = W < 560, H = clamp(Math.round(W * (narrow ? 1.18 : 0.86)), 400, 680);
+  const W = c.parentElement.clientWidth || 600, narrow = W < 560;
+  let H = clamp(Math.round(W * (narrow ? 1.18 : 0.72)), 400, 640);
+  // side by side with the winds table: match its height (the table stretches if the diagram is taller)
+  const tb = $('#wtbl'); if (tb && tb.offsetParent && getComputedStyle($('.prof-grid')).gridTemplateColumns.split(' ').length > 1) { tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; if (th > H) H = Math.min(th, 960); }
   const x = sizeCanvas(c, W, H); const ov = ensureOverlay(c); sizeCanvas(ov, W, H);
   const P = D.prof[st.sel];
   $('#sndTitle').textContent = (S.sndMode === 'stuve' ? 'Stüve diagram' : 'Skew-T log-P') + ' · ' + D.tz.dh(D.t[st.sel]);
@@ -1686,7 +1762,7 @@ function stormRisk(cape, li, wc) {
   if (c >= 1500 || l <= -4) return 'High (est.)'; if (c >= 500 || l <= -1) return 'Moderate (est.)'; if (c >= 100 || l <= 2) return 'Low (est.)'; return 'Very low (est.)';
 }
 function renderSummary() {
-  const D = st.D, el = $('#sndChips'); if (!D) { el.innerHTML = ''; return; }
+  const D = st.D, el = $('#sumList'); if (!D) { el.innerHTML = ''; $('#sumSub').textContent = 'For the selected hour'; return; }
   const i = st.sel, s = D.s, d = D.der[i], P = D.prof[i], L = D.loc;
   const ctop = cloudTop(P, D.elev, d.base);
   const agl = m => ok(m) ? fAm(m) + ' AGL' + sec(U2.aFt(m * 3.28084) + ' · ' + fAft(m * 3.28084 + L.elevFt) + ' MSL') : '-';
@@ -1728,8 +1804,8 @@ function renderSummary() {
     ['Uppers, exit to open', d.drift ? fDir(d.drift.avgFrom) + ' ' + hW(d.drift.avgKn) : '-'],
     ['Freefall drift (est.)', d.drift ? fD(d.drift.distM) + ' to ' + card16(d.drift.brgTo) + sec(U2.d(d.drift.distM)) : '-']
   ];
-  el.innerHTML = '<div class="sum-h"><h3>Conditions summary</h3><span class="tiny faint">' + esc(D.tz.dh(D.t[i])) + ' · ' + (st.mbInfo ? 'surface: Meteoblue mLM, upper air: ' : '') + esc(modelName(S.model)) + ' via Open-Meteo</span></div>' +
-    '<dl class="sumlist">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>' +
+  $('#sumSub').textContent = D.tz.full(D.t[i]) + ' · ' + (st.mbInfo ? 'surface: Meteoblue mLM, upper air: ' : '') + modelName(S.model) + ' via Open-Meteo';
+  el.innerHTML = '<dl class="sumlist">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>' +
     '<div class="tiny faint" style="margin-top:8px">LCL is estimated from the surface temperature and dew point spread (about 125 m per °C, 228 ft per °F). Model cloud base, top and ceiling scan the upper-air model cloud profile.' + (D.mbx ? ' Thunderstorm probability, convective cloud base and top, updraft, helicity, K-index and fog come from Meteoblue; convective heights are converted from Meteoblue pressure levels using the upper-air profile.' : ' Thunderstorm risk is estimated from CAPE and lifted index.') + '</div>';
 }
 function renderWT() {
@@ -1834,6 +1910,7 @@ function renderMap() {
       map: L0.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' })
     };
     st.mapGroup = L0.layerGroup().addTo(st.map);
+    if (window.ResizeObserver) new ResizeObserver(debounce(() => st.map && st.map.invalidateSize(), 120)).observe(el);
   }
   Object.entries(st.mapLayers).forEach(([k, l]) => { if (k === S.mapLayer) { if (!st.map.hasLayer(l)) l.addTo(st.map); } else if (st.map.hasLayer(l)) st.map.removeLayer(l); });
   const g = st.mapGroup; g.clearLayers();
@@ -1911,19 +1988,30 @@ function parseCmp(j, models, loc) {
   return out;
 }
 const CMP_CHARTS = [
-  { k: 'wind', t: 'Surface wind', f: v => U.w(v), u: () => U.wU() },
-  { k: 'gust', t: 'Surface gusts', f: v => U.w(v), u: () => U.wU() },
-  { k: 'exit', t: () => 'Wind at exit altitude (' + kAft(S.exitFt) + ' AGL)', f: v => U.w(v), u: () => U.wU() },
-  { k: 'temp', t: 'Temperature', f: v => U.t(v), u: () => U.tU() },
-  { k: 'cloud', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
-  { k: 'prob', t: 'Precipitation chance', f: v => v, u: () => '%', fixed: [0, 100], alt: { k: 'precip', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' } }
+  { k: 'wind', s: 'Surface wind', t: 'Surface wind', f: v => U.w(v), u: () => U.wU() },
+  { k: 'gust', s: 'Gusts', t: 'Surface gusts', f: v => U.w(v), u: () => U.wU() },
+  { k: 'exit', s: 'Exit altitude wind', t: () => 'Wind at exit altitude (' + kAft(S.exitFt) + ' AGL)', f: v => U.w(v), u: () => U.wU() },
+  { k: 'temp', s: 'Temperature', t: 'Temperature', f: v => U.t(v), u: () => U.tU() },
+  { k: 'cloud', s: 'Cloud cover', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
+  { k: 'prob', s: 'Precipitation', t: 'Precipitation chance', f: v => v, u: () => '%', fixed: [0, 100], alt: { k: 'precip', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' } }
 ];
 const CMP_CHARTS_MB = [
-  { k: 'wind', t: 'Surface wind', f: v => U.w(v), u: () => U.wU() },
-  { k: 'temp', t: 'Temperature', f: v => U.t(v), u: () => U.tU() },
-  { k: 'cloud', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
-  { k: 'precip', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' }
+  { k: 'wind', s: 'Surface wind', t: 'Surface wind', f: v => U.w(v), u: () => U.wU() },
+  { k: 'temp', s: 'Temperature', t: 'Temperature', f: v => U.t(v), u: () => U.tU() },
+  { k: 'cloud', s: 'Cloud cover', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
+  { k: 'precip', s: 'Precipitation', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' }
 ];
+const cmpH = () => innerWidth < 700 ? 240 : 300;
+function cmpPick(charts) {
+  const want = S.cmpChart === 'precip' ? 'prob' : S.cmpChart;
+  return charts.find(c => c.k === S.cmpChart) || charts.find(c => c.k === want) || (S.cmpChart === 'prob' && charts.find(c => c.k === 'precip')) || charts[0];
+}
+function renderCmpSel(charts) {
+  const cur = cmpPick(charts), el = $('#cmpChartSeg');
+  el.innerHTML = charts.map(c => '<button data-v="' + c.k + '" aria-pressed="' + (c === cur) + '">' + esc(c.s) + '</button>').join('');
+  $$('button', el).forEach(b => b.onclick = () => { S.cmpChart = b.dataset.v; saveS(); renderCmp(); });
+  return cur;
+}
 function cmpView() {
   if (cmpSrc() === 'mb') {
     const M = st.mbMulti, D = st.D; let a = 0, b = M.t.length;
@@ -1937,30 +2025,33 @@ function cmpView() {
 }
 function renderCmp() {
   const el = $('#cmpGrid'), C = cmpView(); st.cmpView = C;
-  if (C === null || C === undefined) { el.innerHTML = CMP_CHARTS.map(() => '<div><div class="skel" style="height:14px;width:40%;margin-bottom:8px"></div><div class="skel" style="height:200px"></div></div>').join(''); return; }
-  if (C.err) { el.innerHTML = '<div class="empty" style="grid-column:1/-1">Model comparison unavailable: ' + esc(C.err) + '</div>'; return; }
-  if (!C.series.length) { el.innerHTML = '<div class="empty" style="grid-column:1/-1">Pick at least one model.</div>'; return; }
-  el.innerHTML = C.charts.map((c, j) => '<div><h3 id="cmpT' + j + '"></h3><div class="fig"><canvas data-j="' + j + '"></canvas><canvas class="ov" style="position:absolute;inset:0;pointer-events:none"></canvas></div></div>').join('');
-  st.cmpGeo = [];
-  C.charts.forEach((c0, j) => {
-    let c = c0; if (c.alt && !C.series.some(s => (s[c.k] || []).some(ok))) c = c.alt;
-    $('#cmpT' + j).textContent = (typeof c.t === 'function' ? c.t() : c.t) + ' (' + c.u() + ')';
-    const cvs = $('canvas[data-j="' + j + '"]', el); const W = cvs.parentElement.clientWidth || 400, H = 200; const x = sizeCanvas(cvs, W, H); sizeCanvas(cvs.nextElementSibling, W, H);
-    const Lp = 40, Rp = 10, Tp = 8, Bp = 22, pw = W - Lp - Rp, ph = H - Tp - Bp, N = C.N;
-    let mn = Infinity, mx = -Infinity; C.series.forEach(s => (s[c.k] || []).forEach(v => { if (ok(v)) { const y = c.f(v); mn = Math.min(mn, y); mx = Math.max(mx, y); } }));
-    if (c.fixed) { mn = c.fixed[0]; mx = c.fixed[1]; } else if (!isFinite(mn)) { mn = 0; mx = 1; } else { if (c.k !== 'temp') mn = 0; const pd = (mx - mn) * .1 || 1; mx += pd; if (c.k === 'temp') mn -= pd; }
-    const X = i => Lp + (i + .5) / N * pw, Y = v => Tp + ph - (v - mn) / (mx - mn) * ph;
-    // night shading from the main forecast where it lines up
-    if (st.D && st.D.t[0] === C.t[0]) { x.fillStyle = CV['--night']; for (let i = 0; i < Math.min(N, st.D.N); i++) if (st.D.s.is_day[i] === 0) x.fillRect(Lp + i / N * pw, Tp, pw / N + .5, ph); }
-    x.strokeStyle = CV['--grid']; x.lineWidth = 1; x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
-    const tks = niceTicks(mn, mx, 4), stp = tks.length > 1 ? tks[1] - tks[0] : 1, dec = stp < 0.1 ? 2 : stp < 1 ? 1 : 0; tks.forEach(t => { const y = Math.round(Y(t)) + .5; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.fillText(t.toFixed(dec), Lp - 6, y); });
-    // day ticks
-    const tz = st.D ? st.D.tz : mkTZ('UTC'); x.textAlign = 'center'; x.textBaseline = 'top';
-    for (let i = 0; i < N; i++) { const o = tz.parts(C.t[i]); if (o.H === 0) { x.strokeStyle = CV['--grid-strong']; x.beginPath(); x.moveTo(Math.round(Lp + i / N * pw) + .5, Tp); x.lineTo(Math.round(Lp + i / N * pw) + .5, Tp + ph); x.stroke(); } if (o.H === 12) { x.fillStyle = CV['--faint']; x.fillText(o.weekday, X(i), Tp + ph + 6); } }
-    C.series.forEach(s => { x.strokeStyle = s.col[isDark() ? 1 : 0]; x.lineWidth = s.id === 'mb' ? 2.6 : 2; x.lineJoin = 'round'; x.beginPath(); let pen = false; (s[c.k] || []).forEach((v, i) => { if (!ok(v)) { pen = false; return; } const px = X(i), py = Y(c.f(v)); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); }); x.stroke(); });
-    if (c.k === 'wind' || c.k === 'gust') { [[S.limitKt, CV['--bad']]].forEach(([k, col]) => { const y = Y(U.w(k)); if (y < Tp) return; x.strokeStyle = col; x.setLineDash([4, 4]); x.lineWidth = 1; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.setLineDash([]); }); }
-    st.cmpGeo[j] = { c, X, Y, Lp, pw, N, W, H, Tp, ph };
-  });
+  const c0 = renderCmpSel(C && C.charts ? C.charts : (cmpSrc() === 'mb' ? CMP_CHARTS_MB : CMP_CHARTS));
+  if (C === null || C === undefined) { el.innerHTML = '<div class="skel" style="height:14px;width:30%;margin-bottom:8px"></div><div class="skel" style="height:' + cmpH() + 'px"></div>'; return; }
+  if (C.err) { el.innerHTML = '<div class="empty">Model comparison unavailable: ' + esc(C.err) + '</div>'; return; }
+  if (!C.series.length) { el.innerHTML = '<div class="empty">Pick at least one model.</div>'; return; }
+  let c = c0; if (c.alt && !C.series.some(s => (s[c.k] || []).some(ok))) c = c.alt;
+  const H = cmpH();
+  el.innerHTML = '<h3 id="cmpT"></h3><div class="fig" style="height:' + H + 'px"><canvas data-j="0"></canvas><canvas class="ov" style="position:absolute;inset:0;pointer-events:none"></canvas></div>';
+  $('#cmpT').textContent = (typeof c.t === 'function' ? c.t() : c.t) + ' (' + c.u() + ')';
+  const cvs = $('canvas[data-j="0"]', el); const W = cvs.parentElement.clientWidth || 800; const x = sizeCanvas(cvs, W, H); sizeCanvas(cvs.nextElementSibling, W, H);
+  const Lp = 44, Rp = 12, Tp = 8, Bp = 24, pw = W - Lp - Rp, ph = H - Tp - Bp, N = C.N;
+  let mn = Infinity, mx = -Infinity; C.series.forEach(s => (s[c.k] || []).forEach(v => { if (ok(v)) { const y = c.f(v); mn = Math.min(mn, y); mx = Math.max(mx, y); } }));
+  if (c.fixed) { mn = c.fixed[0]; mx = c.fixed[1]; } else if (!isFinite(mn)) { mn = 0; mx = 1; } else { if (c.k !== 'temp') mn = 0; const pd = (mx - mn) * .1 || 1; mx += pd; if (c.k === 'temp') mn -= pd; }
+  if ((c.k === 'wind' || c.k === 'gust') && U.w(S.limitKt) * 1.05 > mx && U.w(S.limitKt) < mx * 1.6) mx = U.w(S.limitKt) * 1.05;
+  const X = i => Lp + (i + .5) / N * pw, Y = v => Tp + ph - (v - mn) / (mx - mn) * ph;
+  if (st.D && st.D.t[0] === C.t[0]) { x.fillStyle = CV['--night']; for (let i = 0; i < Math.min(N, st.D.N); i++) if (st.D.s.is_day[i] === 0) x.fillRect(Lp + i / N * pw, Tp, pw / N + .5, ph); }
+  x.strokeStyle = CV['--grid']; x.lineWidth = 1; x.font = FONT(500, 10.5); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
+  const tks = niceTicks(mn, mx, 5), stp = tks.length > 1 ? tks[1] - tks[0] : 1, dec = stp < 0.1 ? 2 : stp < 1 ? 1 : 0; tks.forEach(t => { const y = Math.round(Y(t)) + .5; if (y < Tp - 1 || y > Tp + ph + 1) return; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.fillText(t.toFixed(dec), Lp - 6, y); });
+  const tz = st.D ? st.D.tz : mkTZ('UTC'); x.textAlign = 'center'; x.textBaseline = 'top';
+  const every = N <= 30 ? 3 : N <= 80 ? 6 : 0;
+  for (let i = 0; i < N; i++) {
+    const o = tz.parts(C.t[i]), gx = Math.round(Lp + i / N * pw) + .5;
+    if (o.H === 0) { x.strokeStyle = CV['--grid-strong']; x.beginPath(); x.moveTo(gx, Tp); x.lineTo(gx, Tp + ph); x.stroke(); }
+    if (every ? o.H % every === 0 : o.H === 12) { x.font = FONT(o.H === 0 || !every ? 600 : 500, 10.5); x.fillStyle = o.H === 0 || !every ? CV['--muted'] : CV['--faint']; x.fillText(every ? (o.H === 0 ? o.weekday : tz.hShort(C.t[i])) : o.weekday + ' ' + o.day, every ? gx : X(i), Tp + ph + 7); }
+  }
+  C.series.forEach(s => { x.strokeStyle = s.col[isDark() ? 1 : 0]; x.lineWidth = s.id === 'mb' ? 2.6 : 2; x.lineJoin = 'round'; x.beginPath(); let pen = false; (s[c.k] || []).forEach((v, i) => { if (!ok(v)) { pen = false; return; } const px = X(i), py = Y(c.f(v)); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); }); x.stroke(); });
+  if (c.k === 'wind' || c.k === 'gust') { const y = Y(U.w(S.limitKt)); if (y >= Tp) { x.strokeStyle = CV['--bad']; x.setLineDash([4, 4]); x.lineWidth = 1; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.setLineDash([]); haloText(x, 'Limit ' + Math.round(U.w(S.limitKt)), W - Rp - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); } }
+  st.cmpGeo = [{ c, X, Y, Lp, pw, N, W, H, Tp, ph }];
   $('#cmpNote').textContent = C.src === 'mb' ? 'Meteoblue multimodel: raw output from each model, no post-processing. Gusts, precipitation chance and winds aloft are not part of this package. Chips above are the legend. Red dashed line: your wind limit.' : 'Each model keeps its color. Chips above are the legend; click to add or remove. HRRR and RRFS stop at 18 to 48 h; NBM has no upper-air levels, so its exit-altitude line is empty.' + (st.mb ? ' The dark heavier line is the Meteoblue mLM forecast (its blended, corrected product).' : '') + ' Red dashed line: your wind limit.';
 }
 function cmpHover(e, j) {
@@ -1987,7 +2078,7 @@ function renderSkeletons() {
   const w = $('#mgWrap'); if (!$('#mgSkel')) { const d = document.createElement('div'); d.id = 'mgSkel'; d.className = 'skel'; d.style.cssText = 'height:640px;margin:12px 16px'; w.appendChild(d); }
   renderNow(); renderDays(); renderGrid();
   ['#snd', '#hodo'].forEach(id => { const c = $(id); const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); });
-  $('#wtbl').innerHTML = ''; $('#sndChips').innerHTML = '';
+  $('#wtbl').innerHTML = ''; $('#sumList').innerHTML = ''; $('#sumSub').textContent = 'For the selected hour';
 }
 function clearSkel() { const s = $('#mgSkel'); if (s) s.remove(); }
 async function loadAll() {
@@ -2121,6 +2212,24 @@ function syncControls() {
   $('#hPrev').onclick = () => select(st.sel - 1, false); $('#hNext').onclick = () => select(st.sel + 1, false);
   $('#hNow').onclick = () => st.D && select(nowIndex(st.D), false);
   renderCmpChips();
+  applyCollapsibles();
+}
+/* collapsible sections: header click toggles, state kept in S.open */
+function applyCollapsibles() {
+  $$('.panel.collapsible').forEach(p => { const open = S.open[p.dataset.c] !== false; p.classList.toggle('closed', !open); const b = $('.ph-tog', p); if (b) b.setAttribute('aria-expanded', String(open)); });
+}
+function onExpand(k) {
+  if (k === 'cmp') { renderCmp(); return; }
+  if (!st.D) return;
+  if (k === 'sum') { renderSummary(); renderHodo(); } else if (k === 'grid') renderGrid();
+}
+function initCollapsibles() {
+  $$('.panel.collapsible').forEach(p => $('.panel-h', p).addEventListener('click', e => {
+    const path = e.composedPath ? e.composedPath() : [];
+    if (!e.target.isConnected || path.some(n => n.classList && n.classList.contains('tools')) || e.target.closest('.tools, a, input, select')) return;
+    if (!e.target.closest('.ph-tog') && String(getSelection && getSelection()).length) return;
+    const k = p.dataset.c; S.open[k] = S.open[k] === false; saveS(); applyCollapsibles(); if (S.open[k]) onExpand(k);
+  }));
 }
 function initListeners() {
   const mg = $('#mg');
@@ -2132,6 +2241,7 @@ function initListeners() {
   $('#cmpGrid').addEventListener('pointerleave', cmpLeave);
   const stn = (id, key) => { const inp = $(id); const apply = () => { const v = inp.value.trim().toUpperCase(); const o = stnOverrides(); o[st.loc.id] = Object.assign({}, o[st.loc.id], { [key]: v || undefined }); store.set('jw.stn', o); st.metar = null; st.taf = null; st.stnPos = null; loadObs(st.req); }; inp.addEventListener('change', apply); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); }); };
   stn('#metarId', 'metar'); stn('#tafId', 'taf');
+  initCollapsibles();
   $('#openSettings').onclick = openSettings; $('#closeSettings').onclick = closeSettings;
   $('#settings').addEventListener('pointerdown', e => { if (e.target.id === 'settings') closeSettings(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#settings').classList.contains('open')) closeSettings(); });
