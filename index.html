@@ -504,16 +504,46 @@ const SURF = ['temperature_2m', 'dew_point_2m', 'relative_humidity_2m', 'apparen
 const DAILY = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_sum', 'precipitation_probability_max', 'wind_speed_10m_max', 'wind_gusts_10m_max', 'sunrise', 'sunset'];
 const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'dew_point_2m', 'precipitation', 'weather_code', 'cloud_cover', 'pressure_msl', 'surface_pressure', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'is_day'];
 
-/* ---------- settings ---------- */
+/* ============================================================
+   SITE DEFAULTS
+   Every device and browser starts from these values. Changes a
+   person makes in Settings are saved in that browser only and
+   override these until "Reset to defaults" is used.
+   ============================================================ */
+const APP_VERSION = '2.1';
+const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
-  units: { temp: 'F', wind: 'mph', alt: 'ft', pres: 'inHg', dist: 'mi', precip: 'in', time: '12' },
-  exitFt: 13500, deployFt: 3000, fallMph: 120,
-  cautionKt: 12.17, limitKt: 21.72, // 14 mph and 25 mph
-  airTopFt: 15000, tableTopFt: 14000, gridStep: 1, range: '7d', u2: true, u2wind: 'ms',
-  fill: 'clouds', barbs: true, iso: true, sndMode: 'stuve', sndTop: 500, mapLayer: 'sat',
-  model: 'gfs_seamless', days: 7, theme: 'system', turnMin: 20,
+  units: {
+    temp: 'F',        // 'F' or 'C'
+    wind: 'mph',      // 'mph', 'kt', 'kmh', 'ms'
+    alt: 'ft',        // 'ft' or 'm'
+    pres: 'inHg',     // 'inHg' or 'hPa'
+    dist: 'mi',       // 'mi', 'nm', 'km'
+    precip: 'in',     // 'in' or 'mm'
+    time: '12'        // '12' or '24' hour clock
+  },
+  u2: true,           // show secondary units in small grey text
+  u2wind: 'ms',       // secondary wind unit
+  exitFt: 13500,      // exit altitude, ft AGL
+  deployFt: 3000,     // opening altitude, ft AGL
+  fallMph: 120,       // freefall speed for drift estimates
+  cautionKt: 12.17,   // wind caution threshold (14 mph), stored in knots
+  limitKt: 21.72,     // wind hold threshold (25 mph), stored in knots
+  turnMin: 20,        // minutes before sunset for the last load
+  model: 'gfs_seamless',
+  range: '7d',        // '12h', '24h', '48h', '3d', '5d', '7d', '10d'
   cmp: ['gfs_seamless', 'ncep_hrrr_conus', 'gfs_global', 'ecmwf_ifs025', 'icon_seamless'],
-  mbKey: ''
+  fill: 'clouds',     // airgram fill: 'clouds', 'temp', 'wind'
+  barbs: true, iso: true,
+  airTopFt: 15000,    // airgram top, ft AGL
+  tableTopFt: 14000,  // winds table and grid top, ft AGL
+  gridStep: 1,        // winds-by-hour step: 1 or 3 hours
+  sndMode: 'stuve',   // 'stuve' or 'skewt'
+  sndTop: 500,        // sounding top, hPa
+  mapLayer: 'sat',    // 'sat' or 'map'
+  theme: 'system',    // 'system', 'light', 'dark'
+  days: 7,            // legacy, kept for older saved settings
+  mbKey: ''           // Meteoblue key: never put a real key here (this file is public)
 };
 const saved = store.get('jw.settings', {});
 const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}) });
@@ -1833,7 +1863,7 @@ async function loadAll() {
   st.D = build(om, st.loc, rangeHours(S.range)); st.sel = nowIndex(st.D); st.fetched = Date.now();
   if (!st.D.hasUpper) banner('<div><b>' + esc(modelName(S.model)) + ' has no upper-air data here.</b> Surface charts still work. For winds aloft, the airgram and the sounding, choose GFS + HRRR, HRRR, GFS, ICON or GEM.</div>');
   renderAll();
-  $('#footMeta').textContent = 'Aerogram Weather · model ' + modelName(S.model) + ' via Open-Meteo · fetched ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · grid elevation ' + (ok(om.elevation) ? fAm(om.elevation) : '-') + ' · timezone ' + (om.timezone || '-');
+  $('#footMeta').textContent = 'Aerogram Weather v' + APP_VERSION + ' · model ' + modelName(S.model) + ' via Open-Meteo · fetched ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · grid elevation ' + (ok(om.elevation) ? fAm(om.elevation) : '-') + ' · timezone ' + (om.timezone || '-');
   loadObs(req); loadCmp(req);
 }
 function renderAll() { readCss(); renderLoc(); renderNow(); renderDays(); renderMG(); renderProfile(); renderGrid(); renderObs(); renderMap(); }
@@ -2025,7 +2055,7 @@ function boot() {
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.theme === 'system') { applyTheme(); renderCmpChips(); if (st.D) renderAll(); if (st.cmp && !st.cmp.err) renderCmp(); } });
   syncControls(); initListeners(); initSearch();
   const last = store.get('jw.loc', null);
-  st.loc = last && ok(last.lat) ? (PRESETS.find(p => p.id === last.id) || last) : PRESETS[0];
+  st.loc = last && ok(last.lat) ? (PRESETS.find(p => p.id === last.id) || last) : (PRESETS.find(p => p.id === DEFAULT_LOCATION) || PRESETS[0]);
   let lastW = 0;
   const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderMG(); renderProfile(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
   ro.observe(document.body);
