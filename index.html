@@ -510,7 +510,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -543,7 +543,11 @@ const DEF = {
   mapLayer: 'sat',    // 'sat' or 'map'
   theme: 'system',    // 'system', 'light', 'dark'
   days: 7,            // legacy, kept for older saved settings
-  mbKey: ''           // Meteoblue key: never put a real key here (this file is public)
+  mbKey: '',          // Meteoblue key: never put a real key here (this file is public)
+  mbUse: true,        // use Meteoblue for surface data when a key is set in Settings
+  cmpMb: true,        // show the Meteoblue mLM line in the Open-Meteo comparison
+  cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
+  cmpMbModels: ['NEMSGLOBAL', 'HRRR', 'GFS05', 'IFSHRES', 'ICON']
 };
 const saved = store.get('jw.settings', {});
 const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}) });
@@ -709,7 +713,7 @@ async function getJSON(url, ms = 20000) {
   try {
     const r = await fetch(url, { signal: ctl.signal });
     const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { j = null; }
-    if (!r.ok) { const err = new Error((j && (j.reason || j.detail || j.title)) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+    if (!r.ok) { const err = new Error((j && (j.reason || j.detail || j.title || j.error_message)) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
     return j;
   } finally { clearTimeout(id); }
 }
@@ -781,6 +785,105 @@ async function loadTaf(ids) {
     } catch (e) { /* next */ }
   }
   return { src: null, id: null };
+}
+
+
+/* ---------- Meteoblue (optional; the API key stays in this browser) ---------- */
+const MB_PACKAGES = 'basic-1h_clouds-1h_wind-1h_air-1h_multimodel-1h';
+const MB_MODELS = [ // Meteoblue multimodel members shown in the comparison, fixed colour slots
+  { id: 'NEMSGLOBAL', name: 'NEMS (meteoblue)', c: ['#257de0', '#338ced'] },
+  { id: 'HRRR', name: 'HRRR', c: ['#f47230', '#e76624'] },
+  { id: 'GFS05', name: 'GFS 0.5°', c: ['#00b894', '#00a888'] },
+  { id: 'IFSHRES', name: 'ECMWF IFS HRES', c: ['#f2a600', '#d28e05'] },
+  { id: 'ICON', name: 'DWD ICON', c: ['#ee7fac', '#e24d8b'] },
+  { id: 'GEM15', name: 'GEM 15 km', c: ['#008a17', '#0aac23'] },
+  { id: 'AIFS025', name: 'ECMWF AIFS', c: ['#6a4ce2', '#9887ef'] },
+  { id: 'NBM', name: 'NBM', c: ['#ec4647', '#eb6263'] }
+];
+const MB_COL = ['#0b1d3a', '#eef3fa'];
+const MB_EXTRA = ['mb_thunder', 'mb_ccbp', 'mb_cctp', 'mb_updraft', 'mb_helicity', 'mb_kindex', 'mb_fog'];
+function mbURL(loc) {
+  const q = new URLSearchParams({ apikey: S.mbKey, lat: loc.lat.toFixed(4), lon: loc.lon.toFixed(4), format: 'json', temperature: 'C' });
+  if (ok(loc.elevFt)) q.set('asl', String(Math.round(loc.elevFt * 0.3048)));
+  return 'https://my.meteoblue.com/packages/' + MB_PACKAGES + '?' + q.toString();
+}
+async function loadMB(loc, force) {
+  const ck = 'jw.mb.' + loc.lat.toFixed(3) + ',' + loc.lon.toFixed(3);
+  if (!force) { const c = store.get(ck, null); if (c && c.ts && Date.now() - c.ts < 30 * 60 * 1000 && c.data && c.data.data_1h) { c.data._cached = c.ts; return c.data; } }
+  const j = await getJSON(mbURL(loc), 25000);
+  if (!j || !j.data_1h || !Array.isArray(j.data_1h.time)) throw new Error((j && (j.error_message || j.message)) || 'unexpected response from Meteoblue');
+  try { for (let k = localStorage.length - 1; k >= 0; k--) { const key = localStorage.key(k); if (key && key.startsWith('jw.mb.') && key !== ck) localStorage.removeItem(key); } } catch (e) { /* storage unavailable */ }
+  store.set(ck, { ts: Date.now(), data: j });
+  return j;
+}
+const mbUnix = (s, off) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000 - off * 3600 : NaN; };
+const mbTempC = u => (u && /F/i.test(u.temperature || '')) ? v => (v - 32) * 5 / 9 : v => v;
+const mbKn = u => { const w = String((u && u.windspeed) || 'ms-1').toLowerCase(); if (w.startsWith('kn')) return v => v; if (w.startsWith('kmh') || w.startsWith('km')) return v => v / 1.852; if (w.startsWith('mph')) return v => v / 1.150779; return v => v / 0.514444; };
+// Overwrite Open-Meteo surface fields with Meteoblue (mLM) values where the hours overlap
+function mergeMB(om, mb) {
+  const h = om.hourly; if (!h || !Array.isArray(h.time) || !mb || !mb.data_1h) return null;
+  const off = mb.metadata && ok(mb.metadata.utc_timeoffset) ? mb.metadata.utc_timeoffset : 0;
+  const d = mb.data_1h, N = h.time.length, tc = mbTempC(mb.units), kn = mbKn(mb.units);
+  const idx = new Map(); d.time.forEach((s, k) => idx.set(mbUnix(s, off), k));
+  const get = (key, k, f) => { const a = d[key]; if (!Array.isArray(a)) return null; const v = a[k]; return v == null || !ok(+v) ? null : (f ? f(+v) : +v); };
+  const ensure = f => { if (!Array.isArray(h[f])) h[f] = new Array(N).fill(null); };
+  SURF.concat(MB_EXTRA).forEach(ensure);
+  let n = 0, last = NaN;
+  for (let i = 0; i < N; i++) {
+    const k = idx.get(h.time[i]); if (k == null) continue;
+    const t = get('temperature', k, tc), rh = get('relativehumidity', k), pr = get('precipitation', k), sf = get('snowfraction', k);
+    const set = (f, v) => { if (v != null && ok(v)) h[f][i] = v; };
+    set('temperature_2m', t); set('relative_humidity_2m', rh);
+    if (t != null && rh != null) set('dew_point_2m', TH.tdFromRh(t, rh));
+    set('apparent_temperature', get('felttemperature', k, tc));
+    set('precipitation', pr); set('precipitation_probability', get('precipitation_probability', k));
+    if (pr != null) { set('snowfall', sf != null ? pr * sf : 0); set('rain', sf != null ? pr * (1 - sf) : pr); }
+    set('showers', get('convective_precipitation', k));
+    set('pressure_msl', get('sealevelpressure', k)); set('surface_pressure', get('surfaceairpressure', k));
+    set('cloud_cover', get('totalcloudcover', k)); set('cloud_cover_low', get('lowclouds', k)); set('cloud_cover_mid', get('midclouds', k)); set('cloud_cover_high', get('highclouds', k));
+    set('visibility', get('visibility', k));
+    set('wind_speed_10m', get('windspeed', k, kn)); set('wind_direction_10m', get('winddirection', k)); set('wind_gusts_10m', get('gust', k, kn));
+    set('cape', get('cape', k)); set('lifted_index', get('liftedindex', k)); set('convective_inhibition', get('convectiveinhibition', k));
+    set('freezing_level_height', get('freezinglevelheight', k)); set('boundary_layer_height', get('boundarylayerheight', k));
+    set('is_day', get('isdaylight', k));
+    const tp = get('thunderstorm_probability', k), fog = get('fog_probability', k), cc = get('totalcloudcover', k);
+    set('mb_thunder', tp); set('mb_fog', fog); set('mb_updraft', get('convectiveupdraftvelocity', k)); set('mb_helicity', get('helicity', k)); set('mb_kindex', get('k_index', k));
+    const cb = get('convectivecloudbase_pressure', k), ct = get('convectivecloudtop_pressure', k); set('mb_ccbp', cb > 0 ? cb : null); set('mb_cctp', ct > 0 ? ct : null);
+    // weather code from Meteoblue's own fields (WMO-style codes used by the app)
+    let wc = cc == null ? null : cc < 15 ? 0 : cc < 85 ? 2 : 3;
+    if (fog != null && fog >= 50) wc = 45;
+    if (pr != null && pr >= 0.1) wc = (sf != null && sf >= 0.5) ? 73 : ((get('convective_precipitation', k) || 0) > pr / 2 ? 80 : 61);
+    if (tp != null && tp >= 50) wc = 95;
+    set('weather_code', wc);
+    n++; last = h.time[i];
+  }
+  if (!n) return { n: 0 };
+  om.current = {}; // the now cards then read the merged hourly values
+  // daily cards from the merged hours, for days Meteoblue covers
+  const dd = om.daily; if (dd && Array.isArray(dd.time)) {
+    dd.time.forEach((t0, k) => {
+      let cnt = 0, tmx = -Infinity, tmn = Infinity, gmx = -Infinity, wmx = -Infinity, ps = 0, pp = -Infinity, wcx = -Infinity;
+      for (let i = 0; i < N; i++) { const t = h.time[i]; if (t < t0 || t >= t0 + 86400 || idx.get(t) == null) continue; cnt++; const v = (f) => h[f][i]; if (ok(v('temperature_2m'))) { tmx = Math.max(tmx, v('temperature_2m')); tmn = Math.min(tmn, v('temperature_2m')); } if (ok(v('wind_gusts_10m'))) gmx = Math.max(gmx, v('wind_gusts_10m')); if (ok(v('wind_speed_10m'))) wmx = Math.max(wmx, v('wind_speed_10m')); if (ok(v('precipitation'))) ps += v('precipitation'); if (ok(v('precipitation_probability'))) pp = Math.max(pp, v('precipitation_probability')); if (ok(v('weather_code'))) wcx = Math.max(wcx, v('weather_code')); }
+      if (cnt < 20) return;
+      const put = (f, v) => { if (Array.isArray(dd[f]) && isFinite(v)) dd[f][k] = v; };
+      put('temperature_2m_max', tmx); put('temperature_2m_min', tmn); put('wind_gusts_10m_max', gmx); put('wind_speed_10m_max', wmx); put('precipitation_sum', ps); put('precipitation_probability_max', pp); put('weather_code', wcx);
+    });
+  }
+  const runs = (mb.metadata && mb.metadata.modelrun_updatetime_utc) || '';
+  return { n, last, updated: runs, cached: mb._cached || 0 };
+}
+function mbMulti(mb) {
+  const mm = mb && mb.multimodel && mb.multimodel.data_1h; if (!mm || !Array.isArray(mm.time)) return null;
+  const off = mb.metadata && ok(mb.metadata.utc_timeoffset) ? mb.metadata.utc_timeoffset : 0, tc = mbTempC(mb.units), kn = mbKn(mb.units);
+  const names = (mb.metadata && mb.metadata.models) || [];
+  const col = (key, k, f) => { const a = mm[key] && mm[key][k]; return Array.isArray(a) ? a.map(v => v == null ? NaN : (f ? f(+v) : +v)) : new Array(mm.time.length).fill(NaN); };
+  return { t: mm.time.map(s => mbUnix(s, off)), models: names.map((code, k) => ({ code, temp: col('temperature', k, tc), wind: col('windspeed', k, kn), cloud: col('cloudcover', k), precip: col('precipitation', k) })) };
+}
+function mbMainSeries(times) { // Meteoblue mLM forecast as one comparison line
+  const mb = st.mb, d = mb.data_1h, off = mb.metadata && ok(mb.metadata.utc_timeoffset) ? mb.metadata.utc_timeoffset : 0, tc = mbTempC(mb.units), kn = mbKn(mb.units);
+  const idx = new Map(); d.time.forEach((s, k) => idx.set(mbUnix(s, off), k));
+  const pick = (key, f) => times.map(t => { const k = idx.get(t); const v = k == null || !Array.isArray(d[key]) ? null : d[key][k]; return v == null ? NaN : (f ? f(+v) : +v); });
+  return { id: 'mb', name: 'Meteoblue mLM', col: MB_COL, temp: pick('temperature', tc), wind: pick('windspeed', kn), gust: pick('gust', kn), cloud: pick('totalcloudcover'), precip: pick('precipitation'), prob: pick('precipitation_probability'), exit: times.map(() => NaN) };
 }
 
 /* ---------- METAR / TAF text parsing ---------- */
@@ -866,6 +969,7 @@ function build(om, loc, hours) {
   const elev = loc.elevFt * 0.3048;
   const A = k => { const a = h[k]; const o = new Float64Array(N); for (let i = 0; i < N; i++) { const v = a ? a[i] : null; o[i] = v == null ? NaN : v; } return o; };
   const s = {}; SURF.forEach(k => { s[k] = A(k); });
+  const mbx = {}; MB_EXTRA.forEach(k => { if (Array.isArray(h[k])) mbx[k.slice(3)] = A(k); });
   const lv = LEVELS.filter(l => Array.isArray(h['temperature_' + l + 'hPa']) && h['temperature_' + l + 'hPa'].some(v => v != null));
   const L = lv.map(l => ({ l, t: A('temperature_' + l + 'hPa'), rh: A('relative_humidity_' + l + 'hPa'), cc: A('cloud_cover_' + l + 'hPa'), ws: A('wind_speed_' + l + 'hPa'), wd: A('wind_direction_' + l + 'hPa'), z: A('geopotential_height_' + l + 'hPa') }));
   const prof = new Array(N); let upper = 0;
@@ -886,7 +990,7 @@ function build(om, loc, hours) {
     if (pts.length >= 4) upper++;
     prof[i] = pts;
   }
-  const D = { N, t: h.time || [], tz: mkTZ(om.timezone || 'UTC'), tzName: om.timezone || 'UTC', elev, loc, s, prof, levels: lv, hasUpper: upper > N * 0.3, om };
+  const D = { N, t: h.time || [], tz: mkTZ(om.timezone || 'UTC'), tzName: om.timezone || 'UTC', elev, loc, s, prof, levels: lv, mbx: Object.keys(mbx).length ? mbx : null, hasUpper: upper > N * 0.3, om };
   D.hasLevels = lv.length > 0;
   // local time helpers
   D.lh = new Int8Array(N); D.dayStart = []; let lastDay = null;
@@ -952,6 +1056,8 @@ function rate(D, i) {
   if (ok(d.ceil)) { const c = d.ceil * 3.28084; if (c < 2500) bump(2, 'Ceiling near ' + fAft(c)); else if (c < S.exitFt + 1000) bump(1, 'Ceiling near ' + fAft(c) + ', below full altitude'); }
   else if (!D.hasUpper) { const lo = s.cloud_cover_low[i]; if (ok(lo) && lo >= 75) bump(1, 'Low cloud ' + Math.round(lo) + '%'); }
   const wc = s.weather_code[i]; if (ok(wc) && wc >= 95) bump(2, 'Thunderstorms');
+  const tp = D.mbx && D.mbx.thunder ? D.mbx.thunder[i] : NaN;
+  if (ok(tp) && tp >= 40) bump(2, 'Thunderstorm chance ' + Math.round(tp) + '%'); else if (ok(tp) && tp >= 15) bump(1, 'Thunderstorm chance ' + Math.round(tp) + '%');
   if (s.is_day[i] === 0) return { lvl: 'night', why: [[0, 'Night']].concat(why) };
   return { lvl: ['good', 'warn', 'bad'][lvl], why };
 }
@@ -1053,6 +1159,7 @@ function renderLoc() {
     if (day && ok(day.rise)) f.push('Sunrise <b>' + D.tz.hm(day.rise) + '</b>');
     if (day && ok(day.set)) { f.push('Sunset <b>' + D.tz.hm(day.set) + '</b>'); f.push('Last load about <b>' + D.tz.hm(day.set - S.turnMin * 60) + '</b>'); }
     f.push('Local <b>' + D.tz.hm(Date.now() / 1000) + '</b>');
+    f.push('Surface data <b>' + (st.mbInfo ? 'Meteoblue' : 'Open-Meteo') + '</b>');
   }
   const savedL = store.get('jw.saved', []);
   const isSaved = PRESETS.some(p => p.id === L.id) || savedL.some(p => p.id === L.id);
@@ -1085,7 +1192,7 @@ function renderNow() {
     '<div class="vrow">' + compassSVG(wd, ws) + '<div><div class="v">' + card16(wd) + ' ' + fW(ws, false) + '<small>' + U.wU() + '</small></div>' + v2(U2.w(ws)) + '</div></div>' +
     '<div class="rows">' + row('Gusts', hW(wg)) + row('Direction', fDir(wd)) +
     (M ? row('METAR ' + esc(M.id), (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : '')) : '') +
-    '</div><div class="src">Model now' + (M ? ' · METAR ' + esc(mAge) : '') + '</div></div>');
+    '</div><div class="src">' + (st.mbInfo ? 'Meteoblue' : 'Model') + ' now' + (M ? ' · METAR ' + esc(mAge) : '') + '</div></div>');
   // temperature
   cards.push('<div class="card"><div class="k">Temperature</div><div class="v">' + fT(t) + '</div>' + v2(U2.t(t)) +
     '<div class="rows">' + row('Dew point', hT(td)) + row('Humidity', ok(rh) ? Math.round(rh) + '%' : '-') + row('Feels like', hT(fl)) + row('At exit ' + kAft(S.exitFt), qx ? hT(qx.t) : '-') + '</div></div>');
@@ -1367,8 +1474,8 @@ function renderMgLegend() {
   $('#mgLegend').innerHTML = lg.join('');
   const w = k => Math.round(U.w(k)) + ' ' + U.wU(), x = (inch, mm) => S.units.precip === 'in' ? inch + ' in/h' : mm + ' mm/h';
   $('#critBody').innerHTML = '<p>Each daylight hour gets the worst rating that any rule below triggers. Night hours (sunset to sunrise, per the model) are grey and not rated. Change the wind limits and jump altitudes in Settings.</p><div class="crit-grid">' +
-    '<div><b style="color:var(--bad)">Hold</b> if any:<ul><li>Wind above ' + w(S.limitKt) + '</li><li>Gusts above ' + w(S.limitKt) + '</li><li>Precipitation ' + x('0.02', '0.5') + ' or more</li><li>Visibility under ' + (S.units.dist === 'km' ? '4.8 km' : '3 mi') + '</li><li>Model ceiling below ' + fAft(2500) + ' AGL</li><li>Thunderstorm in the model weather code</li></ul></div>' +
-    '<div><b style="color:var(--warn)">Marginal</b> if any:<ul><li>Wind above ' + w(S.cautionKt) + '</li><li>Gusts above ' + w(S.cautionKt + 3) + '</li><li>Light precipitation, ' + x('0.004', '0.1') + ' or more</li><li>Precipitation chance 50% or more</li><li>Visibility under ' + (S.units.dist === 'km' ? '8 km' : '5 mi') + '</li><li>Model ceiling below ' + fAft(S.exitFt + 1000) + ' AGL (exit + 1,000 ft)</li><li>Low cloud 75% or more when the model has no upper-air data</li></ul></div>' +
+    '<div><b style="color:var(--bad)">Hold</b> if any:<ul><li>Wind above ' + w(S.limitKt) + '</li><li>Gusts above ' + w(S.limitKt) + '</li><li>Precipitation ' + x('0.02', '0.5') + ' or more</li><li>Visibility under ' + (S.units.dist === 'km' ? '4.8 km' : '3 mi') + '</li><li>Model ceiling below ' + fAft(2500) + ' AGL</li><li>Thunderstorm in the model weather code</li>' + (st.mbInfo ? '<li>Thunderstorm probability 40% or more (Meteoblue)</li>' : '') + '</ul></div>' +
+    '<div><b style="color:var(--warn)">Marginal</b> if any:<ul><li>Wind above ' + w(S.cautionKt) + '</li><li>Gusts above ' + w(S.cautionKt + 3) + '</li><li>Light precipitation, ' + x('0.004', '0.1') + ' or more</li><li>Precipitation chance 50% or more</li><li>Visibility under ' + (S.units.dist === 'km' ? '8 km' : '5 mi') + '</li><li>Model ceiling below ' + fAft(S.exitFt + 1000) + ' AGL (exit + 1,000 ft)</li><li>Low cloud 75% or more when the model has no upper-air data</li>' + (st.mbInfo ? '<li>Thunderstorm probability 15% or more (Meteoblue)</li>' : '') + '</ul></div>' +
     '<div><b style="color:var(--good)">Jumpable</b>: none of the above.<p class="faint" style="margin-top:6px">Model ceiling = lowest height where model cloud cover reaches 62% (about 5/8, broken). Not considered yet: gust spread, uppers, wind shear, turbulence, temperature at altitude, density altitude, airspace and NOTAMs, and the cloud-clearance rules in 14 CFR 105.17.</p></div></div>';
 }
 function drawMgOverlay() {
@@ -1596,7 +1703,15 @@ function renderSummary() {
     ['CAPE', ok(s.cape[i]) ? Math.round(s.cape[i]) + ' J/kg' : '-'],
     ['Lifted index', ok(s.lifted_index[i]) ? s.lifted_index[i].toFixed(1) : '-'],
     ['Convective inhibition', ok(s.convective_inhibition[i]) ? Math.round(s.convective_inhibition[i]) + ' J/kg' : '-'],
-    ['Thunderstorm risk', esc(stormRisk(s.cape[i], s.lifted_index[i], s.weather_code[i]))],
+    D.mbx && ok(D.mbx.thunder[i]) ? ['Thunderstorm probability', Math.round(D.mbx.thunder[i]) + '%<span class="u2">Meteoblue</span>'] : ['Thunderstorm risk', esc(stormRisk(s.cape[i], s.lifted_index[i], s.weather_code[i]))],
+    ...(D.mbx ? [
+      ['Convective cloud base (Meteoblue)', ok(D.mbx.ccbp[i]) ? (ok(zAtP(P, D.mbx.ccbp[i])) ? agl(zAtP(P, D.mbx.ccbp[i]) - D.elev) : Math.round(D.mbx.ccbp[i]) + ' hPa') : 'None'],
+      ['Convective cloud top (Meteoblue)', ok(D.mbx.cctp[i]) ? (ok(zAtP(P, D.mbx.cctp[i])) ? agl(zAtP(P, D.mbx.cctp[i]) - D.elev) : Math.round(D.mbx.cctp[i]) + ' hPa') : 'None'],
+      ['Convective updraft', ok(D.mbx.updraft[i]) ? D.mbx.updraft[i].toFixed(1) + ' m/s<span class="u2">' + Math.round(D.mbx.updraft[i] * 196.85) + ' ft/min</span>' : '-'],
+      ['Helicity', ok(D.mbx.helicity[i]) ? Math.round(D.mbx.helicity[i]) + ' m²/s²' : '-'],
+      ['K-index', ok(D.mbx.kindex[i]) ? D.mbx.kindex[i].toFixed(1) : '-'],
+      ['Fog probability', ok(D.mbx.fog[i]) ? Math.round(D.mbx.fog[i]) + '%' : '-']
+    ] : []),
     ['PBL height', ok(s.boundary_layer_height[i]) ? hAm(s.boundary_layer_height[i]) : '-'],
     ['Freezing level', ok(d.fz) ? (d.fz < 30 ? 'Surface' : agl(d.fz)) : '-'],
     ['10 m wind', ok(s.wind_speed_10m[i]) ? fDir(s.wind_direction_10m[i]) + ' ' + hW(s.wind_speed_10m[i]) : '-'],
@@ -1613,9 +1728,9 @@ function renderSummary() {
     ['Uppers, exit to open', d.drift ? fDir(d.drift.avgFrom) + ' ' + hW(d.drift.avgKn) : '-'],
     ['Freefall drift (est.)', d.drift ? fD(d.drift.distM) + ' to ' + card16(d.drift.brgTo) + sec(U2.d(d.drift.distM)) : '-']
   ];
-  el.innerHTML = '<div class="sum-h"><h3>Conditions summary</h3><span class="tiny faint">' + esc(D.tz.dh(D.t[i])) + ' · ' + esc(modelName(S.model)) + ' via Open-Meteo</span></div>' +
+  el.innerHTML = '<div class="sum-h"><h3>Conditions summary</h3><span class="tiny faint">' + esc(D.tz.dh(D.t[i])) + ' · ' + (st.mbInfo ? 'surface: Meteoblue mLM, upper air: ' : '') + esc(modelName(S.model)) + ' via Open-Meteo</span></div>' +
     '<dl class="sumlist">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>' +
-    '<div class="tiny faint" style="margin-top:8px">LCL is estimated from the surface temperature and dew point spread (about 125 m per °C, 228 ft per °F). Cloud base, top and ceiling scan the model cloud profile. Thunderstorm risk is estimated from CAPE and lifted index.</div>';
+    '<div class="tiny faint" style="margin-top:8px">LCL is estimated from the surface temperature and dew point spread (about 125 m per °C, 228 ft per °F). Model cloud base, top and ceiling scan the upper-air model cloud profile.' + (D.mbx ? ' Thunderstorm probability, convective cloud base and top, updraft, helicity, K-index and fog come from Meteoblue; convective heights are converted from Meteoblue pressure levels using the upper-air profile.' : ' Thunderstorm risk is estimated from CAPE and lifted index.') + '</div>';
 }
 function renderWT() {
   const D = st.D; if (!D) return; const P = D.prof[st.sel], d = D.der[st.sel];
@@ -1755,9 +1870,22 @@ function renderMap() {
 /* ============================================================
    Model comparison
    ============================================================ */
+function cmpSrc() { return S.cmpSrc === 'mb' && st.mbMulti ? 'mb' : 'om'; }
 function renderCmpChips() {
-  $('#cmpChips').innerHTML = CMP_MODELS.map(m => '<button class="chip" data-m="' + m.id + '" aria-pressed="' + S.cmp.includes(m.id) + '"><span class="sw" style="background:' + m.c[isDark() ? 1 : 0] + '"></span>' + esc(modelName(m.id)) + '</button>').join('');
-  $$('#cmpChips .chip').forEach(b => b.onclick = () => { const id = b.dataset.m; S.cmp = S.cmp.includes(id) ? S.cmp.filter(x => x !== id) : CMP_MODELS.map(m => m.id).filter(x => x === id || S.cmp.includes(x)); saveS(); renderCmpChips(); loadCmp(st.req); });
+  const src = cmpSrc(), dk = isDark() ? 1 : 0; let h = '';
+  if (st.mbMulti) h += '<div class="seg" id="cmpSrcSeg" role="group" aria-label="Comparison source"><button data-v="om" aria-pressed="' + (src === 'om') + '">Open-Meteo</button><button data-v="mb" aria-pressed="' + (src === 'mb') + '">Meteoblue multimodel</button></div>';
+  if (src === 'om') {
+    h += CMP_MODELS.map(m => '<button class="chip" data-m="' + m.id + '" aria-pressed="' + S.cmp.includes(m.id) + '"><span class="sw" style="background:' + m.c[dk] + '"></span>' + esc(modelName(m.id)) + '</button>').join('');
+    if (st.mb) h += '<button class="chip" data-mlm="1" aria-pressed="' + !!S.cmpMb + '"><span class="sw" style="background:' + MB_COL[dk] + '"></span>Meteoblue mLM</button>';
+  } else {
+    const have = new Set(st.mbMulti.models.map(m => m.code));
+    h += MB_MODELS.filter(m => have.has(m.id)).map(m => '<button class="chip" data-mb="' + m.id + '" aria-pressed="' + S.cmpMbModels.includes(m.id) + '"><span class="sw" style="background:' + m.c[dk] + '"></span>' + esc(m.name) + '</button>').join('');
+  }
+  $('#cmpChips').innerHTML = h;
+  $$('#cmpSrcSeg button').forEach(b => b.onclick = () => { S.cmpSrc = b.dataset.v; saveS(); renderCmpChips(); renderCmp(); });
+  $$('#cmpChips .chip[data-m]').forEach(b => b.onclick = () => { const id = b.dataset.m; S.cmp = S.cmp.includes(id) ? S.cmp.filter(x => x !== id) : CMP_MODELS.map(m => m.id).filter(x => x === id || S.cmp.includes(x)); saveS(); renderCmpChips(); loadCmp(st.req); });
+  $$('#cmpChips .chip[data-mlm]').forEach(b => b.onclick = () => { S.cmpMb = !S.cmpMb; saveS(); renderCmpChips(); renderCmp(); });
+  $$('#cmpChips .chip[data-mb]').forEach(b => b.onclick = () => { const id = b.dataset.mb; S.cmpMbModels = S.cmpMbModels.includes(id) ? S.cmpMbModels.filter(x => x !== id) : MB_MODELS.map(m => m.id).filter(x => x === id || S.cmpMbModels.includes(x)); saveS(); renderCmpChips(); renderCmp(); });
 }
 async function loadCmp(req) {
   const loc = st.loc; if (!loc) return;
@@ -1790,40 +1918,58 @@ const CMP_CHARTS = [
   { k: 'cloud', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
   { k: 'prob', t: 'Precipitation chance', f: v => v, u: () => '%', fixed: [0, 100], alt: { k: 'precip', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' } }
 ];
+const CMP_CHARTS_MB = [
+  { k: 'wind', t: 'Surface wind', f: v => U.w(v), u: () => U.wU() },
+  { k: 'temp', t: 'Temperature', f: v => U.t(v), u: () => U.tU() },
+  { k: 'cloud', t: 'Total cloud cover', f: v => v, u: () => '%', fixed: [0, 100] },
+  { k: 'precip', t: 'Precipitation', f: v => U.pr(v), u: () => U.prU() + '/h' }
+];
+function cmpView() {
+  if (cmpSrc() === 'mb') {
+    const M = st.mbMulti, D = st.D; let a = 0, b = M.t.length;
+    if (D && D.N) { a = M.t.findIndex(t => t >= D.t[0]); if (a < 0) a = 0; for (let i = M.t.length - 1; i >= 0; i--) if (M.t[i] <= D.t[D.N - 1]) { b = i + 1; break; } }
+    const series = MB_MODELS.filter(m => S.cmpMbModels.includes(m.id)).map(m => { const md = M.models.find(x => x.code === m.id); return md ? { id: m.id, name: m.name, col: m.c, temp: md.temp.slice(a, b), wind: md.wind.slice(a, b), cloud: md.cloud.slice(a, b), precip: md.precip.slice(a, b) } : null; }).filter(Boolean);
+    return { src: 'mb', t: M.t.slice(a, b), N: Math.max(0, b - a), series, charts: CMP_CHARTS_MB };
+  }
+  const C = st.cmp; if (!C || C.err) return C;
+  const series = C.series.slice(); if (st.mb && S.cmpMb) series.push(mbMainSeries(C.t));
+  return { src: 'om', t: C.t, N: C.N, series, charts: CMP_CHARTS };
+}
 function renderCmp() {
-  const el = $('#cmpGrid'), C = st.cmp;
-  if (C === null) { el.innerHTML = CMP_CHARTS.map(() => '<div><div class="skel" style="height:14px;width:40%;margin-bottom:8px"></div><div class="skel" style="height:200px"></div></div>').join(''); return; }
+  const el = $('#cmpGrid'), C = cmpView(); st.cmpView = C;
+  if (C === null || C === undefined) { el.innerHTML = CMP_CHARTS.map(() => '<div><div class="skel" style="height:14px;width:40%;margin-bottom:8px"></div><div class="skel" style="height:200px"></div></div>').join(''); return; }
   if (C.err) { el.innerHTML = '<div class="empty" style="grid-column:1/-1">Model comparison unavailable: ' + esc(C.err) + '</div>'; return; }
-  el.innerHTML = CMP_CHARTS.map((c, j) => '<div><h3 id="cmpT' + j + '"></h3><div class="fig"><canvas data-j="' + j + '"></canvas><canvas class="ov" style="position:absolute;inset:0;pointer-events:none"></canvas></div></div>').join('');
+  if (!C.series.length) { el.innerHTML = '<div class="empty" style="grid-column:1/-1">Pick at least one model.</div>'; return; }
+  el.innerHTML = C.charts.map((c, j) => '<div><h3 id="cmpT' + j + '"></h3><div class="fig"><canvas data-j="' + j + '"></canvas><canvas class="ov" style="position:absolute;inset:0;pointer-events:none"></canvas></div></div>').join('');
   st.cmpGeo = [];
-  CMP_CHARTS.forEach((c0, j) => {
-    let c = c0; if (c.alt && !C.series.some(s => s[c.k].some(ok))) c = c.alt;
+  C.charts.forEach((c0, j) => {
+    let c = c0; if (c.alt && !C.series.some(s => (s[c.k] || []).some(ok))) c = c.alt;
     $('#cmpT' + j).textContent = (typeof c.t === 'function' ? c.t() : c.t) + ' (' + c.u() + ')';
     const cvs = $('canvas[data-j="' + j + '"]', el); const W = cvs.parentElement.clientWidth || 400, H = 200; const x = sizeCanvas(cvs, W, H); sizeCanvas(cvs.nextElementSibling, W, H);
     const Lp = 40, Rp = 10, Tp = 8, Bp = 22, pw = W - Lp - Rp, ph = H - Tp - Bp, N = C.N;
-    let mn = Infinity, mx = -Infinity; C.series.forEach(s => s[c.k].forEach(v => { if (ok(v)) { const y = c.f(v); mn = Math.min(mn, y); mx = Math.max(mx, y); } }));
+    let mn = Infinity, mx = -Infinity; C.series.forEach(s => (s[c.k] || []).forEach(v => { if (ok(v)) { const y = c.f(v); mn = Math.min(mn, y); mx = Math.max(mx, y); } }));
     if (c.fixed) { mn = c.fixed[0]; mx = c.fixed[1]; } else if (!isFinite(mn)) { mn = 0; mx = 1; } else { if (c.k !== 'temp') mn = 0; const pd = (mx - mn) * .1 || 1; mx += pd; if (c.k === 'temp') mn -= pd; }
     const X = i => Lp + (i + .5) / N * pw, Y = v => Tp + ph - (v - mn) / (mx - mn) * ph;
     // night shading from the main forecast where it lines up
     if (st.D && st.D.t[0] === C.t[0]) { x.fillStyle = CV['--night']; for (let i = 0; i < Math.min(N, st.D.N); i++) if (st.D.s.is_day[i] === 0) x.fillRect(Lp + i / N * pw, Tp, pw / N + .5, ph); }
     x.strokeStyle = CV['--grid']; x.lineWidth = 1; x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
-    niceTicks(mn, mx, 4).forEach(t => { const y = Math.round(Y(t)) + .5; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.fillText(String(Math.round(t * 10) / 10), Lp - 6, y); });
+    const tks = niceTicks(mn, mx, 4), stp = tks.length > 1 ? tks[1] - tks[0] : 1, dec = stp < 0.1 ? 2 : stp < 1 ? 1 : 0; tks.forEach(t => { const y = Math.round(Y(t)) + .5; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.fillText(t.toFixed(dec), Lp - 6, y); });
     // day ticks
     const tz = st.D ? st.D.tz : mkTZ('UTC'); x.textAlign = 'center'; x.textBaseline = 'top';
     for (let i = 0; i < N; i++) { const o = tz.parts(C.t[i]); if (o.H === 0) { x.strokeStyle = CV['--grid-strong']; x.beginPath(); x.moveTo(Math.round(Lp + i / N * pw) + .5, Tp); x.lineTo(Math.round(Lp + i / N * pw) + .5, Tp + ph); x.stroke(); } if (o.H === 12) { x.fillStyle = CV['--faint']; x.fillText(o.weekday, X(i), Tp + ph + 6); } }
-    C.series.forEach(s => { x.strokeStyle = s.col[isDark() ? 1 : 0]; x.lineWidth = 2; x.lineJoin = 'round'; x.beginPath(); let pen = false; s[c.k].forEach((v, i) => { if (!ok(v)) { pen = false; return; } const px = X(i), py = Y(c.f(v)); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); }); x.stroke(); });
+    C.series.forEach(s => { x.strokeStyle = s.col[isDark() ? 1 : 0]; x.lineWidth = s.id === 'mb' ? 2.6 : 2; x.lineJoin = 'round'; x.beginPath(); let pen = false; (s[c.k] || []).forEach((v, i) => { if (!ok(v)) { pen = false; return; } const px = X(i), py = Y(c.f(v)); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); }); x.stroke(); });
     if (c.k === 'wind' || c.k === 'gust') { [[S.limitKt, CV['--bad']]].forEach(([k, col]) => { const y = Y(U.w(k)); if (y < Tp) return; x.strokeStyle = col; x.setLineDash([4, 4]); x.lineWidth = 1; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.setLineDash([]); }); }
     st.cmpGeo[j] = { c, X, Y, Lp, pw, N, W, H, Tp, ph };
   });
-  $('#cmpNote').textContent = 'Each model keeps its color. Chips above are the legend; click to add or remove. HRRR and RRFS stop at 18 to 48 h; NBM has no upper-air levels, so its exit-altitude line is empty. Red dashed line: your wind limit.';
+  $('#cmpNote').textContent = C.src === 'mb' ? 'Meteoblue multimodel: raw output from each model, no post-processing. Gusts, precipitation chance and winds aloft are not part of this package. Chips above are the legend. Red dashed line: your wind limit.' : 'Each model keeps its color. Chips above are the legend; click to add or remove. HRRR and RRFS stop at 18 to 48 h; NBM has no upper-air levels, so its exit-altitude line is empty.' + (st.mb ? ' The dark heavier line is the Meteoblue mLM forecast (its blended, corrected product).' : '') + ' Red dashed line: your wind limit.';
 }
 function cmpHover(e, j) {
-  const C = st.cmp, G = st.cmpGeo && st.cmpGeo[j]; if (!C || !G) return;
+  const C = st.cmpView, G = st.cmpGeo && st.cmpGeo[j]; if (!C || !C.series || !G) return;
   const cvs = e.currentTarget, r = cvs.getBoundingClientRect(); const mx = e.clientX - r.left; const i = clamp(Math.floor((mx - G.Lp) / G.pw * G.N), 0, G.N - 1);
-  $$('#cmpGrid canvas.ov').forEach((ov, k) => { const g = st.cmpGeo[k]; if (!g) return; const x = ov.getContext('2d'); const dpr = Math.min(window.devicePixelRatio || 1, 2.5); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, g.W, g.H); x.strokeStyle = CV['--text']; x.globalAlpha = .55; x.beginPath(); x.moveTo(g.X(i), g.Tp); x.lineTo(g.X(i), g.Tp + g.ph); x.stroke(); x.globalAlpha = 1; C.series.forEach(s => { const v = s[g.c.k][i]; if (!ok(v)) return; x.fillStyle = s.col[isDark() ? 1 : 0]; x.strokeStyle = CV['--surface']; x.lineWidth = 2; x.beginPath(); x.arc(g.X(i), g.Y(g.c.f(v)), 4, 0, Math.PI * 2); x.fill(); x.stroke(); }); });
+  $$('#cmpGrid canvas.ov').forEach((ov, k) => { const g = st.cmpGeo[k]; if (!g) return; const x = ov.getContext('2d'); const dpr = Math.min(window.devicePixelRatio || 1, 2.5); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, g.W, g.H); x.strokeStyle = CV['--text']; x.globalAlpha = .55; x.beginPath(); x.moveTo(g.X(i), g.Tp); x.lineTo(g.X(i), g.Tp + g.ph); x.stroke(); x.globalAlpha = 1; C.series.forEach(s => { const v = (s[g.c.k] || [])[i]; if (!ok(v)) return; x.fillStyle = s.col[isDark() ? 1 : 0]; x.strokeStyle = CV['--surface']; x.lineWidth = 2; x.beginPath(); x.arc(g.X(i), g.Y(g.c.f(v)), 4, 0, Math.PI * 2); x.fill(); x.stroke(); }); });
   const tz = st.D ? st.D.tz : mkTZ('UTC');
   let h = '<div class="th">' + esc(tz.full(C.t[i])) + ' · ' + esc(typeof G.c.t === 'function' ? G.c.t() : G.c.t) + '</div><table>';
-  C.series.slice().sort((a, b) => (b[G.c.k][i] || -1e9) - (a[G.c.k][i] || -1e9)).forEach(s => { const v = s[G.c.k][i]; h += '<tr><td><span style="color:' + s.col[isDark() ? 1 : 0] + '">●</span> ' + esc(s.name) + '</td><td>' + (ok(v) ? (Math.round(G.c.f(v) * 10) / 10) + ' ' + esc(G.c.u()) : '-') + '</td></tr>'; });
+  C.series.slice().sort((a, b) => ((b[G.c.k] || [])[i] || -1e9) - ((a[G.c.k] || [])[i] || -1e9)).forEach(s => { const v = (s[G.c.k] || [])[i]; h += '<tr><td><span style="color:' + s.col[isDark() ? 1 : 0] + '">●</span> ' + esc(s.name) + '</td><td>' + (ok(v) ? (Math.round(G.c.f(v) * 10) / 10) + ' ' + esc(G.c.u()) : '-') + '</td></tr>'; });
   showTip(e.clientX, e.clientY, h + '</table>');
 }
 function cmpLeave() { hideTip(); $$('#cmpGrid canvas.ov').forEach((ov, k) => { const g = st.cmpGeo && st.cmpGeo[k]; if (g) ov.getContext('2d').clearRect(0, 0, g.W * 3, g.H * 3); }); }
@@ -1849,6 +1995,7 @@ async function loadAll() {
   st.D = null; st.metar = null; st.taf = null; st.cmp = null; st.stnPos = null;
   renderLoc(); renderSkeletons(); renderObs(); renderCmp(); banner('');
   $('#refresh').classList.add('spin');
+  const mbP = S.mbKey && S.mbUse ? loadMB(loc, st.forceMB).then(j => ({ j }), e => ({ e })) : null; st.forceMB = false;
   let om;
   try { om = await loadForecast(loc, S.model, fetchDays()); }
   catch (e) {
@@ -1860,10 +2007,20 @@ async function loadAll() {
   if (req !== st.req) return;
   $('#refresh').classList.remove('spin'); clearSkel();
   if (om && ok(om.elevation) && !ok(st.loc.elevFt)) st.loc.elevFt = om.elevation * 3.28084;
+  st.mb = null; st.mbInfo = null; st.mbMulti = null; st.mbErr = null;
+  if (mbP) {
+    const r = await mbP; if (req !== st.req) return;
+    if (r.j) { try { const info = mergeMB(om, r.j); if (info && info.n) { st.mbInfo = info; st.mb = r.j; st.mbMulti = mbMulti(r.j); } else st.mbErr = 'no hours overlap the Open-Meteo forecast'; } catch (e) { st.mbErr = e.message; } }
+    else st.mbErr = (r.e && (r.e.name === 'TypeError' ? 'the browser could not reach Meteoblue (network, or Meteoblue blocks requests from web pages)' : r.e.message)) || 'request failed';
+  }
   st.D = build(om, st.loc, rangeHours(S.range)); st.sel = nowIndex(st.D); st.fetched = Date.now();
-  if (!st.D.hasUpper) banner('<div><b>' + esc(modelName(S.model)) + ' has no upper-air data here.</b> Surface charts still work. For winds aloft, the airgram and the sounding, choose GFS + HRRR, HRRR, GFS, ICON or GEM.</div>');
+  const notes = [];
+  if (st.mbErr) notes.push('<b>Meteoblue did not load:</b> ' + esc(st.mbErr) + '. Surface data is from Open-Meteo instead.');
+  if (!st.D.hasUpper) notes.push('<b>' + esc(modelName(S.model)) + ' has no upper-air data here.</b> Surface charts still work. For winds aloft, the airgram and the sounding, choose GFS + HRRR, HRRR, GFS, ICON or GEM.');
+  if (notes.length) banner('<div>' + notes.join('<br>') + '</div>');
+  renderCmpChips();
   renderAll();
-  $('#footMeta').textContent = 'Aerogram Weather v' + APP_VERSION + ' · model ' + modelName(S.model) + ' via Open-Meteo · fetched ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · grid elevation ' + (ok(om.elevation) ? fAm(om.elevation) : '-') + ' · timezone ' + (om.timezone || '-');
+  $('#footMeta').textContent = 'Aerogram Weather v' + APP_VERSION + (st.mbInfo ? ' · surface: Meteoblue mLM (model update ' + (st.mbInfo.updated || '-') + ' UTC' + (st.mbInfo.cached ? ', cached' : '') + ')' : '') + ' · upper air: ' + modelName(S.model) + ' via Open-Meteo · fetched ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · grid elevation ' + (ok(om.elevation) ? fAm(om.elevation) : '-') + ' · timezone ' + (om.timezone || '-');
   loadObs(req); loadCmp(req);
 }
 function renderAll() { readCss(); renderLoc(); renderNow(); renderDays(); renderMG(); renderProfile(); renderGrid(); renderObs(); renderMap(); }
@@ -1950,7 +2107,7 @@ function syncControls() {
   $('#model').onchange = e => { S.model = e.target.value; saveS(); loadAll(); };
   $('#days').innerHTML = RANGES.map(r => '<button data-v="' + r + '" title="' + (/h$/.test(r) ? 'Next ' + parseInt(r, 10) + ' hours' : parseInt(r, 10) + ' days') + '">' + r + '</button>').join('');
   segInit('#days', S.range, v => { S.range = v; saveS(); loadAll(); });
-  $('#refresh').onclick = () => loadAll();
+  $('#refresh').onclick = () => { st.forceMB = true; loadAll(); };
   segInit('#fillSeg', S.fill, v => { S.fill = v; saveS(); renderMG(); });
   const tog = (id, key) => { const b = $(id); b.setAttribute('aria-pressed', String(S[key])); b.onclick = () => { S[key] = !S[key]; saveS(); b.setAttribute('aria-pressed', String(S[key])); renderMG(); }; };
   tog('#tBarbs', 'barbs'); tog('#tIso', 'iso');
@@ -2010,7 +2167,8 @@ function renderSettings() {
     row('Last-load turnaround (min)', num('turn', S.turnMin)) +
     row('Theme', sel('theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], S.theme)) +
     '<h3>Data</h3>' +
-    row('Meteoblue API key', '<input class="input" type="password" data-k="mbKey" value="' + esc(S.mbKey) + '" autocomplete="off">', 'Stored only in this browser. Meteoblue support is not wired in yet; the app uses Open-Meteo for now.') +
+    row('Meteoblue API key', '<input class="input" type="password" data-k="mbKey" value="' + esc(S.mbKey) + '" autocomplete="off" spellcheck="false">', 'Stored only in this browser, never in the site code. Enter it once on each device.') +
+    row('Use Meteoblue for surface data', sel('mbUse', [['1', 'On'], ['0', 'Off']], S.mbUse ? '1' : '0'), esc(!S.mbKey ? 'No key set: surface data comes from Open-Meteo.' : st.mbInfo ? 'Working: ' + st.mbInfo.n + ' hours from Meteoblue' + (st.mbInfo.cached ? ' (cached, refreshes every 30 min or with the refresh button)' : '') + '. Upper air still comes from Open-Meteo.' : st.mbErr ? 'Last attempt failed: ' + st.mbErr : 'Not loaded yet.')) +
     '<h3>Saved locations</h3><div class="saved">' + (savedL.length ? savedL.map((p, k) => '<div><span>' + esc(p.name) + '</span><button class="btn sm ghost" data-del="' + k + '">Remove</button></div>').join('') : '<span class="small muted">None yet. Search for a place, then use Save location.</span>') + '</div>' +
     '<div style="margin-top:24px;display:flex;gap:8px"><button class="btn" id="resetS">Reset to defaults</button><button class="btn primary" id="doneS">Done</button></div>';
   const b = $('#setBody'); b.innerHTML = h;
@@ -2030,7 +2188,8 @@ function applySetting(k, v) {
   else if (k === 'tableTop') { S.tableTopFt = +v; }
   else if (k === 'turn') { S.turnMin = clamp(+v || 0, 0, 120); }
   else if (k === 'theme') { S.theme = v; applyTheme(); }
-  else if (k === 'mbKey') { S.mbKey = v; rerender = false; }
+  else if (k === 'mbKey') { S.mbKey = v.trim(); rerender = false; saveS(); st.forceMB = true; loadAll(); }
+  else if (k === 'mbUse') { S.mbUse = v === '1'; rerender = false; saveS(); st.forceMB = true; loadAll(); }
   else if (k === 'u2') { S.u2 = v === '1'; }
   else if (k === 'u2wind') { S.u2wind = v; }
   saveS();
