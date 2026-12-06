@@ -6,7 +6,7 @@
 <title>Aerogram Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&family=Saira+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /*
@@ -51,6 +51,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);f
 .num,.tbl td,.tbl th,.val{font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 h2{font-size:16px;line-height:1.3}
+.panel-h h2{font:700 21px/1.05 'Saira Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.035em;text-transform:uppercase}
 h3{font-size:13px;line-height:1.3}
 a{color:var(--accent-ink)}
 button,input,select{font:inherit;color:inherit}
@@ -169,29 +170,85 @@ button,input,select{font:inherit;color:inherit}
 <main class="wrap">
 
 <style>
-.loc{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 24px;padding:22px 0 14px}
+.stick{position:relative;z-index:900}
+.stick .loc{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 24px;padding:20px 0 10px}
 .loc .lname{font-size:28px;line-height:1.1;text-wrap:balance;font-weight:700;letter-spacing:-.01em;margin:0}
 .loc .place{color:var(--muted);font-size:13px;margin-top:4px}
 .loc .facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-left:auto;font-size:12px;color:var(--muted)}
 .loc .facts b{color:var(--text);font-weight:600}
 .loc .save{margin-left:4px}
+.loc .ltime{display:none}
+@media(min-width:701px) and (min-height:641px){
+  .stick{position:sticky;top:var(--hdr,77px)}
+  .stick.stuck{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+  .stick.stuck::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--border-strong)}
+  .stick.stuck .loc{padding:7px 0 3px;align-items:center}
+  .stick.stuck .lname{font-size:17px}
+  .stick.stuck .place,.stick.stuck .facts{display:none}
+  .stick.stuck .ltime{display:inline;font-size:12px;color:var(--muted);font-weight:500;margin-left:10px;letter-spacing:0}
+  .stick.stuck .tl .tl-x,.stick.stuck .tl .tl-lo2{display:none}
+  .stick.stuck .tl-d{padding:4px 8px 7px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:5px}
+  .stick.stuck .tl-j{flex-basis:100%}
+  .stick.stuck .tl-d+.tl-d::before{top:6px;bottom:6px}
+  .stick.stuck .tl-top{gap:8px}
+  .stick.stuck .tl-ic{width:20px;height:20px}
+  .stick.stuck .tl-hi{font-size:14px}
+}
 .banner{display:none;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--border-strong);background:var(--surface-2);font-size:13px}
 .banner.show{display:flex;gap:10px;align-items:flex-start}
 .banner.err{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 7%,var(--surface))}
 .banner b{font-weight:600}
 </style>
+<style>
+.tl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.tl-d{position:relative;text-align:left;border:0;background:transparent;color:inherit;padding:8px 10px 10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border-radius:var(--r-sm);transition:background .15s}
+.tl-d+.tl-d::before{content:"";position:absolute;left:0;top:10px;bottom:16px;width:1px;background:var(--border)}
+.tl-d:hover{background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.tl-d.sel{background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tl-d.sel .tl-dn{color:var(--accent-ink)}
+.tl-d.sel::before,.tl-d.sel+.tl-d::before{display:none}
+.tl-d:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.tl-dn{font:700 14px/1 'Saira Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tl-dn.today{color:var(--text)}
+.tl-top{display:flex;align-items:center;gap:10px}
+.tl-ic{width:26px;height:26px;flex:none;stroke:var(--text);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tl-hi{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.tl-lo{font-size:13px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;margin-left:4px}
+.tl-x{display:flex;gap:10px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl-x span{display:inline-flex;align-items:center;gap:3px}
+.tl-x svg{width:12px;height:12px;stroke:var(--faint);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tl-j{display:flex;gap:1px;height:5px;margin-top:2px;position:relative}
+.tl-j i{flex:1;border-radius:1px;background:var(--surface-3)}
+.tl-j b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
+.tl-sk{height:78px;margin:8px}
+</style>
+<div id="stickTop" aria-hidden="true" style="height:1px"></div>
+<div class="stick" id="stick">
 <section class="loc" id="loc">
   <div>
-    <h2 class="lname" id="locName">Loading</h2>
+    <h2 class="lname"><span id="locName">Loading</span><span class="ltime" id="locTime"></span></h2>
     <div class="place" id="locPlace">&nbsp;</div>
   </div>
   <div class="facts" id="locFacts"></div>
 </section>
-<div id="banner" class="banner" role="status"></div>
+<section class="tl" id="dayStrip" aria-label="Daily forecast"></section>
+</div>
+<div id="banner" class="banner" role="status" style="margin-top:12px"></div>
 
 <style>
-.now{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
-.now .card{padding:14px 14px 12px;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.now{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(150px,.85fr);gap:12px}
+.now .obs{margin-top:8px;padding:7px 9px;border-radius:var(--r-sm);background:var(--accent-soft);display:grid;gap:2px;font-size:12px}
+.now .obs .ok{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink)}
+.now .obs .ok span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.now .obs div{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
+.now .obs b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.now .obs .dl{display:block;font-size:10.5px;font-weight:500;color:var(--faint)}
+.now .obs b{white-space:normal}
+.now .obs div>span:first-child{flex:none}
+.now .hcard canvas{display:block;width:100%;margin-top:2px}
+.now .hcard .hl{display:flex;gap:10px;font-size:10.5px;color:var(--muted);justify-content:center}
+.now .hcard .hl i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.now .card{padding:12px 12px 11px;display:flex;flex-direction:column;gap:6px;min-height:150px}
 .now .k{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:600}
 .now .v{font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
 .now .v small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
@@ -199,29 +256,24 @@ button,input,select{font:inherit;color:inherit}
 .now .rows{display:grid;gap:3px;font-size:12px;color:var(--muted);margin-top:auto}
 .now .rows div{display:flex;justify-content:space-between;gap:8px}
 .now .rows b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-@media(max-width:620px){.now .rows b .u2{display:block;margin:0}}
+.now .rows b{white-space:nowrap}
+.now .rows b .u2,.now .obs b .u2{display:block;margin:0}
 .now .src{font-size:11px;color:var(--faint)}
 .compass{width:44px;height:44px;flex:none}
 .vrow{display:flex;align-items:center;gap:10px}
 @media(max-width:1180px){.now{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 @media(max-width:620px){.now{grid-template-columns:repeat(2,minmax(0,1fr))}.now .v{font-size:20px}}
 </style>
-<section class="now" id="now" aria-label="Current conditions"></section>
+<section class="panel collapsible" id="nowPanel" data-c="now">
+  <div class="panel-h">
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="nowBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Current conditions</button></h2><div class="sub" id="nowSub">Model analysis for this hour</div></div>
+    <div class="tools"><button class="chip" id="tMetar" aria-pressed="false" title="Show the latest METAR next to the model values">Compare METAR</button></div>
+  </div>
+  <div class="panel-c" id="nowBody"><div class="panel-b"><div class="now" id="now" aria-label="Current conditions"></div></div></div>
+</section>
 
-<style>
-.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(118px,1fr);gap:8px;overflow-x:auto;padding:2px 2px 6px;margin-top:16px;scroll-snap-type:x proximity}
-.day{scroll-snap-align:start;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:var(--r);padding:10px 11px;cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:border-color .15s,background .15s}
-.day:hover{background:var(--surface-2)}
-.day.sel{border-color:var(--text)}
-.day .dn{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600}
-.day .dn svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.day .tt{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.day .tt span{color:var(--muted);font-weight:500;font-size:13px}
-.day .mm{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
-.jbar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-3)}
-.jbar i{display:block;height:100%}
-</style>
-<section class="days" id="dayStrip" aria-label="Daily outlook"></section>
+
 
 <style>
 .mg-wrap{position:relative;overflow-x:auto;overflow-y:hidden}
@@ -254,7 +306,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <section class="panel" id="mgPanel">
   <div class="panel-h">
-    <div><h2>Meteogram and airgram</h2><div class="sub">One time axis: jump strip, conditions aloft, then surface temperature, wind, precipitation and pressure. Click any hour to load its profile.</div></div>
+    <div><h2>Aerogram</h2><div class="sub">One time axis: jump strip, conditions aloft, then surface temperature, wind, precipitation and pressure. Click any hour to load its profile.</div></div>
     <div class="tools">
       <span class="tiny faint">Aloft fill</span>
       <div class="seg" id="fillSeg" role="group" aria-label="Airgram fill">
@@ -277,8 +329,7 @@ button,input,select{font:inherit;color:inherit}
 .prof-col{display:flex;flex-direction:column}
 .wt-wrap{flex:1;overflow-x:auto}
 .wt-wrap #wtbl{height:100%}
-.hodo-wrap{flex:1;position:relative;min-height:300px}
-.hodo-wrap canvas{display:block}
+
 .fig{position:relative}
 .fig canvas{display:block;width:100%}
 .hourbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -304,7 +355,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <section class="panel" id="profPanel">
   <div class="panel-h">
-    <div><h2>Vertical profile</h2><div class="sub">Sounding, winds aloft and hodograph for one hour. Heights are AGL unless marked MSL.</div></div>
+    <div><h2>Vertical profile</h2><div class="sub">Sounding and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
     <div class="tools hourbar">
       <button class="icon-btn" id="hPrev" aria-label="Previous hour"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <input type="range" id="hSlider" min="0" max="1" value="0" aria-label="Forecast hour">
@@ -325,12 +376,11 @@ button,input,select{font:inherit;color:inherit}
         <div class="fig"><canvas id="snd"></canvas></div>
       </div>
       <div class="prof-col">
-        <div class="sub2"><h3>Winds aloft</h3><div class="seg" id="wtView" role="group" aria-label="Winds aloft view"><button data-v="table">Table</button><button data-v="hodo">Hodograph</button></div></div>
+        <div class="sub2"><h3>Winds aloft</h3><span class="tiny faint" id="wtNote"></span></div>
         <div class="wt-wrap" id="wtWrap"><table class="tbl wtbl" id="wtbl"></table></div>
-        <div class="hodo-wrap" id="hodoWrap" hidden><canvas id="hodo"></canvas></div>
       </div>
     </div>
-    <div class="tiny faint" style="margin-top:8px"><span id="wtNote"></span> Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
+    <div class="tiny faint" style="margin-top:8px">Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
   </div>
 </section>
 
@@ -377,9 +427,25 @@ button,input,select{font:inherit;color:inherit}
 .taf-tl .seg2{position:absolute;top:0;height:24px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;border-right:2px solid var(--surface)}
 .taf-tl .ov2{position:absolute;top:27px;height:12px;border-radius:3px;opacity:.85;font-size:9.5px;color:#fff;font-weight:700;padding-left:4px;line-height:12px;overflow:hidden;white-space:nowrap}
 .stn{display:flex;gap:6px;align-items:center}
+.sky{position:relative;margin:0 0 12px;border-radius:var(--r-sm);overflow:hidden;background:linear-gradient(180deg,#bcd8f6,#e6f1fd)}
+:root.dark .sky{background:linear-gradient(180deg,#132238,#1d3150)}
+.sky svg{display:block;width:100%;height:auto}
+.sky .cl{fill:#fff;filter:drop-shadow(0 1px 1.5px rgba(20,40,70,.28))}
+:root.dark .sky .cl{fill:#d5dbe4;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.sky .gl{stroke:rgba(255,255,255,.75);stroke-width:1}
+:root.dark .sky .gl{stroke:rgba(255,255,255,.12)}
+.sky .ax{fill:#3d5878;font:500 11px var(--font)}
+:root.dark .sky .ax{fill:#9fb3cc}
+.sky .pill rect{fill:#24466e}
+.sky .pill.cig rect{fill:var(--accent)}
+.sky .pill text{fill:#fff;font:600 11px var(--font)}
+.sky .pill text tspan.b{font-weight:800}
+.sky .vv{fill:rgba(140,150,165,.45)}
+.sky .clr{fill:#3d5878;font:600 13px var(--font)}
+:root.dark .sky .clr{fill:#c8d4e3}
 .stn .input{width:84px;height:30px;text-transform:uppercase;font-size:13px}
 #mapPanel{display:flex;flex-direction:column}
-#map{flex:1;min-height:420px;border-radius:0 0 var(--r) var(--r)}
+#map{flex:1;min-height:420px;border-radius:0 0 var(--r) var(--r);position:relative;z-index:0}
 .leaflet-container{font:12px/1.4 var(--font);background:var(--surface-2)}
 .spot-lbl{background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
 @media(max-width:1020px){.two{grid-template-columns:minmax(0,1fr)}.mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -389,6 +455,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="panel-h">
       <div><h2>METAR and TAF</h2><div class="sub" id="obsSub">Observed and forecast airport weather</div></div>
       <div class="tools">
+        <button class="chip" id="tMetar2" aria-pressed="false" title="Show the latest METAR next to the model values in Current conditions">Show in Current conditions</button>
         <label class="stn"><span class="tiny faint">METAR</span><input class="input" id="metarId" maxlength="4" aria-label="METAR station"></label>
         <label class="stn"><span class="tiny faint">TAF</span><input class="input" id="tafId" maxlength="4" aria-label="TAF station"></label>
       </div>
@@ -504,7 +571,7 @@ const MODELS = [
   { id: 'ncep_hrrr_conus', name: 'HRRR 3 km', note: 'NOAA HRRR, CONUS only, 18 h (48 h on 00/06/12/18Z runs)' },
   { id: 'ncep_rrfs_conus', name: 'RRFS 3 km', note: 'NOAA Rapid Refresh Forecast System, CONUS' },
   { id: 'ncep_nbm_conus', name: 'NBM', note: 'NOAA National Blend of Models. Surface only, no upper air' },
-  { id: 'gfs_global', name: 'GFS 0.25°', note: 'NOAA GFS global, ~27 km pressure levels, 16 days' },
+  { id: 'gfs_global', name: 'GFS', note: 'NOAA GFS global 0.25°, ~27 km pressure levels, 16 days' },
   { id: 'ecmwf_ifs025', name: 'ECMWF IFS 0.25°', note: 'ECMWF open data. Coarse pressure levels' },
   { id: 'ecmwf_aifs025_single', name: 'ECMWF AIFS', note: 'ECMWF machine-learning model' },
   { id: 'icon_seamless', name: 'DWD ICON', note: 'German Weather Service ICON' },
@@ -514,9 +581,10 @@ const MODELS = [
   { id: 'jma_seamless', name: 'JMA', note: 'Japan Meteorological Agency' }
 ];
 const modelName = id => (MODELS.find(m => m.id === id) || { name: id }).name;
-// Comparison set: each model keeps a fixed colour slot (validated categorical order)
+// Comparison set: each model keeps a fixed colour slot (validated categorical order).
+// The GFS + HRRR blend is left out on purpose: it is HRRR for the first 18 to 48 h and GFS after that,
+// so it only duplicates the HRRR and GFS lines.
 const CMP_MODELS = [
-  { id: 'gfs_seamless', c: ['#257de0', '#338ced'] },
   { id: 'ncep_hrrr_conus', c: ['#f47230', '#e76624'] },
   { id: 'gfs_global', c: ['#00b894', '#00a888'] },
   { id: 'ecmwf_ifs025', c: ['#f2a600', '#d28e05'] },
@@ -539,7 +607,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -561,7 +629,7 @@ const DEF = {
   turnMin: 20,        // minutes before sunset for the last load
   model: 'gfs_seamless',
   range: '7d',        // '12h', '24h', '48h', '3d', '5d', '7d', '10d'
-  cmp: ['gfs_seamless', 'ncep_hrrr_conus', 'gfs_global', 'ecmwf_ifs025', 'icon_seamless'],
+  cmp: ['ncep_hrrr_conus', 'gfs_global', 'ecmwf_ifs025', 'icon_seamless'],
   fill: 'clouds',     // airgram fill: 'clouds', 'temp', 'wind'
   barbs: true, iso: true,
   airTopFt: 15000,    // airgram top, ft AGL
@@ -578,14 +646,16 @@ const DEF = {
   cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
   cmpMbModels: ['NEMSGLOBAL', 'HRRR', 'GFS05', 'IFSHRES', 'ICON'],
   cmpChart: 'wind',   // comparison chart shown: 'wind', 'gust', 'exit', 'temp', 'cloud', 'prob'
-  wtView: 'table',    // vertical profile right column: 'table' or 'hodo'
+  metarCmp: false,    // show the latest METAR beside the model values in Current conditions
   sfcShow: { temp: true, dew: true, wind: true, gust: true, precip: true, pres: true },  // surface chart series
-  open: { sum: true, grid: false, cmp: true }   // collapsible sections: true = expanded
+  open: { now: true, sum: true, grid: false, cmp: true }   // collapsible sections: true = expanded
 };
 const saved = store.get('jw.settings', {});
 const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}), sfcShow: Object.assign({}, DEF.sfcShow, saved.sfcShow || {}), open: Object.assign({}, DEF.open, saved.open || {}) });
 if (!saved.range && saved.days) S.range = saved.days + 'd';
 if (![1, 3].includes(+S.gridStep)) S.gridStep = 1;
+if (Array.isArray(S.cmp) && S.cmp.includes('gfs_seamless')) { S.cmp = S.cmp.filter(m => m !== 'gfs_seamless'); if (!S.cmp.includes('gfs_global')) S.cmp.unshift('gfs_global'); }
+delete S.wtView;
 const saveS = () => store.set('jw.settings', S);
 const RANGES = ['12h', '24h', '48h', '3d', '5d', '7d', '10d'];
 if (!RANGES.includes(S.range)) S.range = '7d';
@@ -715,6 +785,7 @@ const TH = {
   pressAltFt: p => (1 - Math.pow(p / 1013.25, 0.190284)) * 145366.45,
   densAltFt(p, t, td) { const e = TH.es(td); const Tk = t + 273.15; const Tv = Tk / (1 - 0.379 * e / p); const TvF = (Tv - 273.15) * 9 / 5 + 32; const pin = p * 0.0295300; return 145442.16 * (1 - Math.pow(17.326 * pin / (459.67 + TvF), 0.235)); },
   airDensity(p, t, td) { const e = TH.es(td) * 100, P = p * 100, T = t + 273.15; return (P - e) / (287.058 * T) + e / (461.495 * T); },
+  stationFromAlt(aHpa, hM) { const n = 0.190284, K = Math.pow(1013.25, n) * 0.0065 / 288; return Math.pow(Math.pow(aHpa, n) - K * hM, 1 / n) + 0.3; },
   altimeter(ps, hM) { const a = ps - 0.3, n = 0.190284; return a * Math.pow(1 + Math.pow(1013.25, n) * 0.0065 / 288 * hM / Math.pow(a, n), 1 / n); }
 };
 const estCC = (rh, p) => { if (!ok(rh)) return NaN; const r0 = p >= 700 ? 80 : p >= 450 ? 70 : 60; return rh <= r0 ? 0 : clamp(100 * (1 - Math.sqrt(Math.max(0, 100 - rh) / (100 - r0))), 0, 100); };
@@ -1192,6 +1263,7 @@ function renderLoc() {
     if (day && ok(day.rise)) f.push('Sunrise <b>' + D.tz.hm(day.rise) + '</b>');
     if (day && ok(day.set)) { f.push('Sunset <b>' + D.tz.hm(day.set) + '</b>'); f.push('Last load about <b>' + D.tz.hm(day.set - S.turnMin * 60) + '</b>'); }
     f.push('Local <b>' + D.tz.hm(Date.now() / 1000) + '</b>');
+    $('#locTime').textContent = 'Local ' + D.tz.hm(Date.now() / 1000) + (day && ok(day.set) ? ' · sunset ' + D.tz.hm(day.set) + ' · last load ' + D.tz.hm(day.set - S.turnMin * 60) : '');
     f.push('Surface data <b>' + (st.mbInfo ? 'Meteoblue' : 'Open-Meteo') + '</b>');
   }
   const savedL = store.get('jw.saved', []);
@@ -1207,58 +1279,67 @@ function compassSVG(from, kn) {
   return '<svg class="compass" viewBox="0 0 44 44" aria-hidden="true">' + ring + a + '</svg>';
 }
 function badge(lvl) { const r = RATE[lvl] || RATE.good; return '<span class="badge"><span class="dot" style="background:' + r.c + '"></span>' + r.t + '</span>'; }
+function metarNow() {
+  if (!st.metar || !st.metar.list || !st.metar.list[0]) return null;
+  const o = st.metar.list[0], M = parseMetar(o.raw); M.obsTime = o.time; M.age = o.time ? ago(o.time) : '';
+  if (ok(M.altIn) && st.D) { const elevM = st.D.loc.elevFt * 0.3048, A = M.altIn / 0.0295300; M.altHpa = A; M.ps = TH.stationFromAlt(A, elevM); if (ok(M.t)) M.da = TH.densAltFt(M.ps, M.t, ok(M.td) ? M.td : M.t - 10); }
+  return M;
+}
 function renderNow() {
   const D = st.D, el = $('#now');
-  if (!D) { el.innerHTML = Array.from({ length: 6 }, () => '<div class="card"><div class="skel" style="height:14px;width:60%"></div><div class="skel" style="height:28px;width:70%;margin-top:6px"></div><div class="skel" style="height:56px;margin-top:auto"></div></div>').join(''); return; }
+  syncMetarToggles();
+  if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="card"><div class="skel" style="height:14px;width:60%"></div><div class="skel" style="height:28px;width:70%;margin-top:6px"></div><div class="skel" style="height:56px;margin-top:auto"></div></div>').join(''); $('#nowSub').textContent = 'Loading'; return; }
   const c = D.om.current || {}; const i = nowIndex(D); const s = D.s, d = D.der[i];
-  const M = st.metar && st.metar.list && st.metar.list[0] ? parseMetar(st.metar.list[0].raw) : null;
-  const mAge = M && st.metar.list[0].time ? ago(st.metar.list[0].time) : '';
+  const M = metarNow(), cmp = S.metarCmp && M;
   const ws = ok(c.wind_speed_10m) ? c.wind_speed_10m : s.wind_speed_10m[i], wd = ok(c.wind_direction_10m) ? c.wind_direction_10m : s.wind_direction_10m[i], wg = ok(c.wind_gusts_10m) ? c.wind_gusts_10m : s.wind_gusts_10m[i];
   const t = ok(c.temperature_2m) ? c.temperature_2m : s.temperature_2m[i], td = ok(c.dew_point_2m) ? c.dew_point_2m : s.dew_point_2m[i];
   const rh = ok(c.relative_humidity_2m) ? c.relative_humidity_2m : s.relative_humidity_2m[i], fl = ok(c.apparent_temperature) ? c.apparent_temperature : s.apparent_temperature[i];
   const P = D.prof[i]; const qx = at(P, D.elev + S.exitFt * 0.3048);
   const row = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
   const v2 = x => S.u2 && x ? '<div class="v2">' + x + '</div>' : '';
+  // METAR comparison block: observed value, then (observed minus model) in faint text
+  const dlt = (obs, mod, f, dec = 0) => ok(obs) && ok(mod) ? '<span class="dl">' + ((obs - mod) >= 0 ? '+' : '') + (Math.round((obs - mod) * Math.pow(10, dec)) / Math.pow(10, dec)).toFixed(dec) + ' vs model</span>' : '';
+  const obs = rows => cmp ? '<div class="obs"><div class="ok">METAR<span>' + esc(M.age.replace(/ ago$/, '')) + '</span></div>' + rows.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>' : '';
   const cards = [];
   // wind
-  cards.push('<div class="card"><div class="k">Surface wind ' + badge(d.rate.lvl) + '</div>' +
-    '<div class="vrow">' + compassSVG(wd, ws) + '<div><div class="v">' + card16(wd) + ' ' + fW(ws, false) + '<small>' + U.wU() + '</small></div>' + v2(U2.w(ws)) + '</div></div>' +
-    '<div class="rows">' + row('Gusts', hW(wg)) + row('Direction', fDir(wd)) +
-    (M ? row('METAR ' + esc(M.id), (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : '')) : '') +
-    '</div><div class="src">' + (st.mbInfo ? 'Meteoblue' : 'Model') + ' now' + (M ? ' · METAR ' + esc(mAge) : '') + '</div></div>');
+  cards.push('<div class="card"><div class="k">Wind ' + badge(d.rate.lvl) + '</div>' +
+    '<div class="vrow">' + compassSVG(wd, ws) + '<div><div class="v">' + fW(ws, false) + '<small>' + U.wU() + '</small></div><div class="v2" style="margin-top:-2px;color:var(--muted)">from ' + card16(wd) + (S.u2 ? ' · ' + U2.w(ws) : '') + '</div></div></div>' +
+    '<div class="rows">' + row('Gusts', hW(wg)) + row('Direction', fDir(wd)) + '</div>' +
+    obs([['Wind', (M && (M.vrb ? 'VRB' : fDir(M.wd))) + ' ' + (M ? fW(M.ws, false) + (ok(M.wg) ? 'G' + fW(M.wg, false) : '') + ' ' + U.wU() : '') + (M ? dlt(U.w(M.ws), U.w(ws)) : '')]]) + '</div>');
   // temperature
   cards.push('<div class="card"><div class="k">Temperature</div><div class="v">' + fT(t) + '</div>' + v2(U2.t(t)) +
-    '<div class="rows">' + row('Dew point', hT(td)) + row('Humidity', ok(rh) ? Math.round(rh) + '%' : '-') + row('Feels like', hT(fl)) + row('At exit ' + kAft(S.exitFt), qx ? hT(qx.t) : '-') + '</div></div>');
-  // clouds
-  let cv, cv2 = '', cvSrc;
-  if (M) { const lay = M.clouds; cvSrc = 'METAR ' + esc(mAge);
-    if (isFinite(M.ceil)) { const cl = lay.find(x => x.base === M.ceil); cv = (cl ? cl.cover : 'CIG') + ' ' + fAft(M.ceil, false) + '<small>' + U.aU() + ' AGL</small>'; cv2 = U2.aFt(M.ceil) + ' AGL'; }
-    else if (lay.length) { cv = lay[0].cover + ' ' + fAft(lay[0].base, false) + '<small>' + U.aU() + '</small>'; cv2 = U2.aFt(lay[0].base); }
-    else cv = M.clear ? 'Clear' : 'No layers';
-  } else { cvSrc = 'Model estimate'; const m = ok(d.ceil) ? d.ceil : d.base; cv = ok(d.ceil) ? '~' + fAm(d.ceil, false) + '<small>' + U.aU() + ' ceiling</small>' : (ok(d.base) ? '~' + fAm(d.base, false) + '<small>' + U.aU() + ' base</small>' : 'No ceiling'); if (ok(m)) cv2 = U2.aFt(m * 3.28084); }
-  const layers = M && M.clouds.length ? M.clouds.map(x => x.cover + ' ' + kAft(x.base)).join(' · ') : '';
-  cards.push('<div class="card"><div class="k">Clouds and ceiling</div><div class="v">' + cv + '</div>' + v2(cv2) + '<div class="rows">' +
-    (layers ? row('Layers', esc(layers)) : '') + row('Model base', ok(d.base) ? hAm(d.base) : 'none') +
-    row('Cloud L/M/H', [s.cloud_cover_low[i], s.cloud_cover_mid[i], s.cloud_cover_high[i]].map(v => ok(v) ? Math.round(v) : '-').join(' · ') + '%') +
-    row('Visibility', M && ok(M.vis) ? (M.vis > 6 ? '10+ mi' + sec('16+ km') : hVis(M.vis * 1609.344)) : hVis(s.visibility[i])) + '</div><div class="src">' + cvSrc + '</div></div>');
+    '<div class="rows">' + row('Dew point', hT(td)) + row('Humidity', ok(rh) ? Math.round(rh) + '%' : '-') + row('Feels like', hT(fl)) + row('At exit', qx ? hT(qx.t) : '-') + '</div>' +
+    obs(M ? [['Temp', fT(M.t) + dlt(ok(M.t) ? U.t(M.t) : NaN, U.t(t))], ['Dew point', fT(M.td) + dlt(ok(M.td) ? U.t(M.td) : NaN, U.t(td))]] : []) + '</div>');
+  // clouds (model first; METAR layers in the comparison block)
+  const mBase = ok(d.ceil) ? d.ceil : d.base;
+  const cv = ok(d.ceil) ? '~' + fAm(d.ceil, false) + '<small>' + U.aU() + ' ceiling</small>' : (ok(d.base) ? '~' + fAm(d.base, false) + '<small>' + U.aU() + ' base</small>' : 'No ceiling');
+  const layers = M && M.clouds.length ? M.clouds.map(x => x.cover + ' ' + kAft(x.base) + (x.type ? ' ' + x.type : '')).join(' · ') : (M && M.clear ? 'Clear' : '-');
+  cards.push('<div class="card"><div class="k">Clouds and ceiling</div><div class="v">' + cv + '</div>' + v2(ok(mBase) ? U2.aFt(mBase * 3.28084) : '') + '<div class="rows">' +
+    row('Model base', ok(d.base) ? hAm(d.base) : 'none') + row('Cloud L/M/H', [s.cloud_cover_low[i], s.cloud_cover_mid[i], s.cloud_cover_high[i]].map(v => ok(v) ? Math.round(v) : '-').join(' · ') + '%') + row('Visibility', hVis(s.visibility[i])) + '</div>' +
+    obs(M ? [['Sky', esc(layers).replace(/ · /g, '<br>')], ['Ceiling', isFinite(M.ceil) ? fAft(M.ceil) : 'None'], ['Visibility', ok(M.vis) ? (M.vis > 6 ? '10+ mi' : fVis(M.vis * 1609.344)) : '-'], ['Category', '<span style="color:' + CAT_COLOR[M.cat] + '">' + M.cat + '</span>']] : []) + '</div>');
   // precipitation
   let pmax = NaN, psum = 0; for (let k = i; k < Math.min(D.N, i + 3); k++) { if (ok(s.precipitation_probability[k])) pmax = Math.max(ok(pmax) ? pmax : 0, s.precipitation_probability[k]); if (ok(s.precipitation[k])) psum += s.precipitation[k]; }
-  const wxs = M && M.wx.length ? wxDecode(M.wx) : wxText(ok(c.weather_code) ? c.weather_code : s.weather_code[i]);
+  const wxm = wxText(ok(c.weather_code) ? c.weather_code : s.weather_code[i]);
   cards.push('<div class="card"><div class="k">Precipitation</div><div class="v">' + (ok(pmax) ? Math.round(pmax) + '<small>% next 3 h</small>' : fPr(psum, false) + '<small>' + U.prU() + ' next 3 h</small>') + '</div><div class="rows">' +
-    row('Next 3 h', hPr(psum)) + row('Freezing level', ok(d.fz) ? (d.fz < 30 ? 'Surface' : hAm(d.fz)) : '-') + row('Weather', esc(wxs || '-')) + row('CAPE', ok(s.cape[i]) ? Math.round(s.cape[i]) + ' J/kg' : '-') + '</div></div>');
-  // pressure and density
-  const altimeter = M && ok(M.altIn) ? M.altIn / 0.0295300 : d.alt;
-  cards.push('<div class="card"><div class="k">Pressure and density</div><div class="v">' + fP(altimeter, false) + '<small>' + U.pU() + ' altimeter</small></div>' + v2(U2.p(altimeter)) + '<div class="rows">' +
-    row('Station (QFE)', hP(s.surface_pressure[i])) + row('Pressure alt', hAft(d.pa)) + row('Density alt', hAft(d.da)) + row('Air density', ok(d.rho) ? Math.round(d.rho / 1.225 * 100) + '% of std' : '-') +
-    '</div><div class="src">' + (M && ok(M.altIn) ? 'Altimeter from METAR' : 'Model') + '</div></div>');
+    row('Next 3 h', hPr(psum)) + row('Freezing', ok(d.fz) ? (d.fz < 30 ? 'Surface' : hAm(d.fz)) : '-') + row('Weather', esc(wxm || '-')) + row('CAPE', ok(s.cape[i]) ? Math.round(s.cape[i]) + ' J/kg' : '-') + '</div>' +
+    obs(M ? [['Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')]] : []) + '</div>');
+  // pressure and density (model altimeter; METAR altimeter and density altitude in the comparison block)
+  const inHg = S.units.pres === 'inHg';
+  cards.push('<div class="card"><div class="k">Altimeter and density</div><div class="v">' + fP(d.alt, false) + '<small>' + U.pU() + '</small></div>' + v2(U2.p(d.alt)) + '<div class="rows">' +
+    row('QFE', hP(s.surface_pressure[i])) + row('Press. alt', hAft(d.pa)) + row('Density alt', hAft(d.da)) + row('Air density', ok(d.rho) ? Math.round(d.rho / 1.225 * 100) + '%' : '-') + '</div>' +
+    obs(M ? [['Altimeter', (ok(M.altHpa) ? fP(M.altHpa) : '-') + (ok(M.altHpa) ? dlt(U.p(M.altHpa), U.p(d.alt), null, inHg ? 2 : 0) : '')], ['Density alt', ok(M.da) ? fAft(M.da) + dlt(U.a(M.da), U.a(d.da), null, 0) : '-']] : []) + '</div>');
   // uppers and spot
   const dr = d.drift;
   cards.push('<div class="card"><div class="k">Uppers and spot</div>' + (dr ? '<div class="v">' + fW(dr.avgKn, false) + '<small>' + U.wU() + ' from ' + fDir(dr.avgFrom) + '</small></div>' + v2(U2.w(dr.avgKn)) + '<div class="rows">' +
-    row('Freefall drift', fD(dr.distM) + ' to ' + card16(dr.brgTo) + sec(U2.d(dr.distM))) + row('Exit point', fD(dr.distM) + ' upwind') + row('Freefall time', '~' + Math.round(dr.time) + ' s') + row('Canopy layer', d.canopy ? fW(d.canopy.kn) + ' ' + card16(d.canopy.from) + sec(U2.w(d.canopy.kn)) : '-') +
-    '</div><div class="src">Estimate: ' + kAft(S.exitFt) + ' to ' + kAft(S.deployFt) + ' AGL at ' + S.fallMph + ' mph</div>' : '<div class="v muted">-</div><div class="rows muted">This model has no upper-air data.</div>') + '</div>');
+    row('Drift', fD(dr.distM) + ' to ' + card16(dr.brgTo) + sec(U2.d(dr.distM))) + row('Exit point', fD(dr.distM) + ' up') + row('Freefall', '~' + Math.round(dr.time) + ' s') + row('Canopy', d.canopy ? fW(d.canopy.kn) + ' ' + card16(d.canopy.from) + sec(U2.w(d.canopy.kn)) : '-') +
+    '</div><div class="src">' + kAft(S.exitFt) + ' to ' + kAft(S.deployFt) + ' AGL, ' + S.fallMph + ' mph</div>' : '<div class="v muted">-</div><div class="rows muted">This model has no upper-air data.</div>') + '</div>');
+  // hodograph
+  cards.push('<div class="card hcard"><div class="k">Hodograph<span class="tiny faint" style="font-weight:500">' + esc(U.wU()) + '</span></div><canvas id="hodo"></canvas><div class="hl"><span><i style="background:var(--s-dew)"></i>Canopy</span><span><i style="background:var(--s-wind)"></i>Freefall</span></div></div>');
   el.innerHTML = cards.join('');
+  $('#nowSub').textContent = (st.mbInfo ? 'Surface: Meteoblue mLM' : 'Model: ' + modelName(S.model)) + ' for ' + D.tz.hm(D.t[i]) + (S.metarCmp ? (M ? ' · METAR ' + M.id + ' observed ' + (M.obsTime ? D.tz.hm(M.obsTime) : '') + ' (' + M.age + ')' : st.metar && st.metar.err ? ' · METAR unavailable' : ' · METAR loading') : '');
+  renderHodo();
 }
-
+function syncMetarToggles() { ['#tMetar', '#tMetar2'].forEach(id => { const b = $(id); if (b) b.setAttribute('aria-pressed', String(!!S.metarCmp)); }); }
 const GLYPH = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   part: '<path d="M8.5 5.5a4 4 0 0 1 6.9 2.3"/><path d="M8 2.5v1.2M3.8 4.3l.9.9M2.5 8.5h1.2"/><path d="M7 19h10a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 7 19Z"/>',
@@ -1269,20 +1350,25 @@ const GLYPH = {
   storm: '<path d="M6.5 14.5h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6 3.3 3.3 0 0 0 .2 6.4Z"/><path d="M12.5 15.5 10.5 19h3l-2 3"/>'
 };
 const glyphFor = c => !ok(c) ? 'cloud' : c === 0 ? 'sun' : c <= 2 ? 'part' : c === 3 ? 'cloud' : (c === 45 || c === 48) ? 'fog' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : c >= 51 ? 'rain' : 'cloud';
+const ICON_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s-6 6.6-6 10.8a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5Z"/></svg>';
+const ICON_WIND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h10.5a3 3 0 1 0-3-3M3 12.5h15a3 3 0 1 1-3 3M3 16.5h6"/></svg>';
 function renderDays() {
   const D = st.D, el = $('#dayStrip');
-  if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="day"><div class="skel" style="height:66px"></div></div>').join(''); return; }
+  if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="tl-d"><div class="skel tl-sk"></div></div>').join(''); return; }
+  const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600;
   el.innerHTML = D.days.map((d, k) => {
-    let g = 0, w = 0, b = 0; for (let i = d.i0; i < d.i1; i++) { const r = D.der[i].rate.lvl; if (r === 'good') g++; else if (r === 'warn') w++; else if (r === 'bad') b++; }
-    const tot = g + w + b || 1; const sel = st.sel >= d.i0 && st.sel < d.i1;
-    const bar = [[g, 'var(--good)'], [w, 'var(--warn)'], [b, 'var(--bad)']].filter(x => x[0]).map(x => '<i style="width:' + (x[0] / tot * 100) + '%;background:' + x[1] + '"></i>').join('');
-    return '<button class="day' + (sel ? ' sel' : '') + '" data-k="' + k + '" title="Daylight hours: ' + g + ' jumpable, ' + w + ' marginal, ' + b + ' hold">' +
-      '<div class="dn"><span>' + (Date.now() / 1000 >= d.t && Date.now() / 1000 < d.t + 86400 ? 'Today' : esc(D.tz.day(d.t + 43200))) + '</span><svg viewBox="0 0 24 24">' + GLYPH[glyphFor(d.wc)] + '</svg></div>' +
-      '<div class="tt">' + fT(d.tmax, false) + ' <span>' + fT(d.tmin, false) + '</span></div>' +
-      '<div class="mm"><span>Gust ' + fW(d.gmax) + '</span><span>' + (ok(d.pmax) ? Math.round(d.pmax) + '%' : fPr(d.psum)) + '</span></div>' +
-      '<div class="jbar">' + bar + '</div></button>';
+    const sel = st.sel >= d.i0 && st.sel < d.i1, today = now >= d.t && now < d.t + 86400;
+    let g = 0, w = 0, b = 0, cells = '';
+    for (let i = d.i0; i < d.i1; i++) { const r = D.der[i].rate.lvl; if (r === 'good') g++; else if (r === 'warn') w++; else if (r === 'bad') b++; cells += '<i' + (r === 'night' ? '' : ' style="background:' + RATE[r].c + '"') + '></i>'; }
+    const n = d.i1 - d.i0, mk = nowF >= d.i0 && nowF < d.i1 ? '<b style="left:' + ((nowF - d.i0 + 0.5) / n * 100).toFixed(1) + '%"></b>' : '';
+    const o = D.tz.parts(d.t + 43200);
+    return '<button class="tl-d' + (sel ? ' sel' : '') + '" data-k="' + k + '" title="' + esc(o.weekday + ' ' + o.month + ' ' + o.day + ': daylight hours ' + g + ' jumpable, ' + w + ' marginal, ' + b + ' hold') + '">' +
+      '<span class="tl-dn' + (today ? ' today' : '') + '">' + (today ? 'Today' : esc(o.weekday + ' ' + o.day)) + '</span>' +
+      '<span class="tl-top"><svg class="tl-ic" viewBox="0 0 24 24" aria-hidden="true">' + GLYPH[glyphFor(d.wc)] + '</svg><span><span class="tl-hi">' + fT(d.tmax, false) + '</span><span class="tl-lo">' + fT(d.tmin, false) + '</span></span></span>' +
+      '<span class="tl-x"><span title="Precipitation chance">' + ICON_DROP + (ok(d.pmax) ? Math.round(d.pmax) + '%' : fPr(d.psum)) + '</span><span title="Max gust">' + ICON_WIND + fW(d.gmax) + '</span></span>' +
+      '<span class="tl-j" aria-hidden="true">' + cells + mk + '</span></button>';
   }).join('');
-  $$('.day', el).forEach(b => b.onclick = () => { const d = D.days[+b.dataset.k]; let best = d.i0; for (let i = d.i0; i < d.i1; i++) if (D.lh[i] === 12) best = i; select(best, false); });
+  $$('.tl-d', el).forEach(b => b.onclick = () => { const d = D.days[+b.dataset.k]; let best = d.i0; for (let i = d.i0; i < d.i1; i++) if (D.lh[i] === 12) best = i; select(best, false); });
 }
 
 /* ============================================================
@@ -1364,17 +1450,37 @@ function panelAir(x, D, lay, X, X0) {
   ticks.forEach(v => x.fillText(kAft(v + D.loc.elevFt), W - R + 8, yA(v)));
   x.font = FONT(500, 10); x.fillText(U.aU() + ' MSL', W - R + 8, p.y0 + 10);
   if (!D.hasUpper) { x.font = FONT(500, 13); x.fillStyle = CV['--muted']; x.textAlign = 'center'; x.fillText('No upper-air data from ' + modelName(S.model) + '. Try GFS + HRRR, HRRR, GFS, ICON or GEM.', L + (W - L - R) / 2, p.top + ph / 2); return; }
-  // field image
-  const nR = G.nR, oc = document.createElement('canvas'); oc.width = N; oc.height = nR; const ic = oc.getContext('2d'); const img = ic.createImageData(N, nR);
-  const dark = isDark(), cl = CV['--cloud'].split(',').map(Number), sky = hexRGB(CV['--sky']);
-  const WR = dark ? W_RAMP_D : W_RAMP_L, cloudTint = dark ? [150, 156, 166] : [252, 253, 255];
-  for (let i = 0; i < N; i++) for (let r = 0; r < nR; r++) {
-    const k = i * nR + r, o = ((nR - 1 - r) * N + i) * 4; const cc = G.cc[k];
-    if (!ok(G.t[k])) { img.data[o + 3] = 0; continue; }
-    let rgb, a = 255;
-    if (S.fill === 'clouds') { const c = ok(cc) ? Math.pow(cc / 100, 0.85) : 0; rgb = [sky[0] + (cl[0] - sky[0]) * c * .92, sky[1] + (cl[1] - sky[1]) * c * .92, sky[2] + (cl[2] - sky[2]) * c * .92]; }
-    else { const base = S.fill === 'temp' ? rampColor(T_RAMP, tBand(G.t[k])) : rampColor(WR, wBand(G.ws[k])); const c = ok(cc) ? Math.pow(cc / 100, 1.2) * .5 : 0; rgb = [base[0] + (cloudTint[0] - base[0]) * c, base[1] + (cloudTint[1] - base[1]) * c, base[2] + (cloudTint[2] - base[2]) * c]; }
-    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = a;
+  // field image: bilinear interpolation of the model grid at screen resolution, then stepped bands with crisp edges
+  const nR = G.nR, PWp = Math.max(1, Math.round(W - L - R)), PHp = Math.max(1, Math.round(ph));
+  const oc = document.createElement('canvas'); oc.width = PWp; oc.height = PHp; const ic = oc.getContext('2d'); const img = ic.createImageData(PWp, PHp), px = img.data;
+  const dark = isDark(), cloudTint = dark ? [150, 156, 166] : [252, 253, 255], WR = dark ? W_RAMP_D : W_RAMP_L;
+  const cols = cloudSteps(), rowFt = G.dz * 3.28084;
+  const cI0 = new Int32Array(PWp), cI1 = new Int32Array(PWp), cA = new Float32Array(PWp);
+  for (let c = 0; c < PWp; c++) { const f = (c + 0.5) / PWp * N - 0.5, i0 = Math.floor(f); cI0[c] = clamp(i0, 0, N - 1); cI1[c] = clamp(i0 + 1, 0, N - 1); cA[c] = clamp(f - i0, 0, 1); }
+  const lerp2 = (F, i0, i1, ax, r0, r1, ay) => {
+    const a = F[i0 * nR + r0], b = F[i1 * nR + r0], c = F[i0 * nR + r1], d = F[i1 * nR + r1]; let sm = 0, wt = 0, ww;
+    ww = (1 - ax) * (1 - ay); if (ww > 0 && a === a) { sm += a * ww; wt += ww; } ww = ax * (1 - ay); if (ww > 0 && b === b) { sm += b * ww; wt += ww; }
+    ww = (1 - ax) * ay; if (ww > 0 && c === c) { sm += c * ww; wt += ww; } ww = ax * ay; if (ww > 0 && d === d) { sm += d * ww; wt += ww; }
+    return wt > 1e-6 ? sm / wt : NaN;
+  };
+  const cache = new Map(), bandCol = (key, fn) => { let v = cache.get(key); if (!v) { v = fn(); cache.set(key, v); } return v; };
+  const WASH = cols.map((_, k) => k ? Math.pow((k * 10 + 5) / 100, 1.2) * 0.5 : 0);
+  for (let y = 0; y < PHp; y++) {
+    const fr = ((PHp - y - 0.5) / PHp * top) / rowFt - 0.5, r0 = Math.floor(fr), ay = clamp(fr - r0, 0, 1), R0 = clamp(r0, 0, nR - 1), R1 = clamp(r0 + 1, 0, nR - 1);
+    for (let c = 0; c < PWp; c++) {
+      const o = (y * PWp + c) * 4, i0 = cI0[c], i1 = cI1[c], ax = cA[c];
+      const tv = lerp2(G.t, i0, i1, ax, R0, R1, ay); if (tv !== tv) { px[o + 3] = 0; continue; }
+      const cc = lerp2(G.cc, i0, i1, ax, R0, R1, ay), b = cc === cc ? Math.min(9, Math.max(0, Math.floor(cc / 10))) : 0;
+      let rgb;
+      if (S.fill === 'clouds') rgb = cols[b];
+      else {
+        let base;
+        if (S.fill === 'temp') { const tb = tBand(tv); base = bandCol('t' + tb, () => rampColor(T_RAMP, tb)); }
+        else { const wv = lerp2(G.ws, i0, i1, ax, R0, R1, ay); if (wv !== wv) base = cols[0]; else { const wb = wBand(wv); base = bandCol('w' + wb, () => rampColor(WR, wb)); } }
+        const k = WASH[b]; rgb = k ? bandCol('m' + base.join() + b, () => [base[0] + (cloudTint[0] - base[0]) * k, base[1] + (cloudTint[1] - base[1]) * k, base[2] + (cloudTint[2] - base[2]) * k]) : base;
+      }
+      px[o] = rgb[0]; px[o + 1] = rgb[1]; px[o + 2] = rgb[2]; px[o + 3] = 255;
+    }
   }
   ic.putImageData(img, 0, 0);
   x.save(); x.beginPath(); x.rect(L, p.top, W - L - R, ph); x.clip();
@@ -1520,6 +1626,17 @@ function panelSfc(x, D, lay, X, X0) {
   if (sh.wind) x.fillText('Wind dir', L - 8, yAr);
   p.yT = yT; p.yW = yW;
 }
+// Cloud cover in 10% steps: 0-10% is clear sky, then nine shades from thin to dense
+function cloudSteps() {
+  const cl = CV['--cloud'].split(',').map(Number), sky = hexRGB(CV['--sky']), out = [sky];
+  for (let k = 1; k <= 9; k++) { const f = 0.1 + 0.86 * Math.pow((k - 1) / 8, 0.92); out.push([sky[0] + (cl[0] - sky[0]) * f, sky[1] + (cl[1] - sky[1]) * f, sky[2] + (cl[2] - sky[2]) * f].map(Math.round)); }
+  return out;
+}
+function cloudScale() {
+  const cols = cloudSteps(), stops = [];
+  cols.forEach((c, k) => { const a = k * 10, b = k === 9 ? 100 : (k + 1) * 10; stops.push('rgb(' + c.join(',') + ') ' + a + '%', 'rgb(' + c.join(',') + ') ' + b + '%'); });
+  return '<span class="scale"><span class="sw"><span class="sbar" style="background:linear-gradient(90deg,' + stops.join(',') + ');box-shadow:inset 0 0 0 1px var(--border)"></span><span class="sticks">' + [0, 20, 40, 60, 80, 100].map(t => '<i style="left:' + t + '%' + (t === 100 ? ';transform:translateX(-100%)' : t === 0 ? ';transform:none' : '') + '">' + t + '</i>').join('') + '</span></span><span class="su" style="margin-left:4px">% cloud<br><span class="faint">10% steps</span></span></span>';
+}
 function scaleBar(kind) {
   const temp = kind === 'temp'; const ramp = temp ? T_RAMP : (isDark() ? W_RAMP_D : W_RAMP_L);
   const lo = temp ? (S.units.temp === 'F' ? -30 : -35) : 0, hi = temp ? (S.units.temp === 'F' ? 90 : 30) : Math.round(U.w(60) / 10) * 10;
@@ -1535,7 +1652,7 @@ const SFC_ITEMS = [['temp', 'Temperature', 'var(--s-temp)'], ['dew', 'Dew point'
 function renderMgLegend() {
   const lg = [];
   lg.push('<span><i class="sq" style="background:var(--good)"></i>Jumpable</span><span><i class="sq" style="background:var(--warn)"></i>Marginal</span><span><i class="sq" style="background:var(--bad)"></i>Hold</span><span><i class="sq" style="background:var(--night);border:1px solid var(--border)"></i>Night</span>');
-  if (S.fill === 'clouds') lg.push('<span><i class="sq" style="background:rgba(' + CV['--cloud'] + ',.25)"></i>Thin cloud</span><span><i class="sq" style="background:rgba(' + CV['--cloud'] + ',.9)"></i>Dense cloud</span>');
+  if (S.fill === 'clouds') lg.push('<span class="muted">Aloft cloud cover</span>' + cloudScale());
   else lg.push('<span class="muted">Aloft ' + (S.fill === 'temp' ? 'temperature' : 'wind speed') + ' (white wash = cloud)</span>' + scaleBar(S.fill));
   lg.push('<span><i style="background:var(--s-fz)"></i>Freezing level</span>');
   const row1 = '<div class="lrow"><span class="lh">Surface</span>' + SFC_ITEMS.map(([k, t, c]) => '<button class="lchip" data-s="' + k + '" aria-pressed="' + !!S.sfcShow[k] + '" title="Show or hide ' + t.toLowerCase() + '"><i style="background:' + c + '"></i>' + t + '</button>').join('') + '<span class="tiny faint">Rain blue, snow violet. Top strip: precipitation chance. Click a series to hide or show it.</span></div>';
@@ -1589,16 +1706,11 @@ function hideTip() { $('#tip').style.display = 'none'; }
    ============================================================ */
 function ensureOverlay(c) { let o = c.nextElementSibling; if (!o || !o.classList.contains('ov')) { o = document.createElement('canvas'); o.className = 'ov'; o.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none'; c.after(o); } return o; }
 const sideBySide = () => getComputedStyle($('.prof-grid')).gridTemplateColumns.split(' ').length > 1;
-function applyWtView() {
-  const hodo = S.wtView === 'hodo';
-  $('#wtWrap').hidden = hodo; $('#hodoWrap').hidden = !hodo;
-  $$('#wtView button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.wtView)));
-}
 function renderProfile() {
   const D = st.D; if (!D) return;
   const sl = $('#hSlider'); sl.max = D.N - 1; sl.value = st.sel;
   $('#hLabel').textContent = D.tz.full(D.t[st.sel]);
-  applyWtView(); renderWT(); renderSnd(); renderHodo();
+  renderWT(); renderSnd();
 }
 function renderSnd() {
   const D = st.D, c = $('#snd'); if (!D) return;
@@ -1606,7 +1718,7 @@ function renderSnd() {
   let H = clamp(Math.round(W * (narrow ? 1.18 : 0.72)), 400, 640);
   // side by side with the winds table: match its height (the table stretches if the diagram is taller)
   const tb = $('#wtbl'), ww = $('#wtWrap');
-  if (tb && c.offsetParent && sideBySide()) { const hid = ww.hidden; ww.hidden = false; tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; ww.hidden = hid; if (th > H) H = Math.min(th, 960); }
+  if (tb && ww && c.offsetParent && sideBySide()) { tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; if (th > H) H = Math.min(th, 960); }
   const x = sizeCanvas(c, W, H); const ov = ensureOverlay(c); sizeCanvas(ov, W, H);
   const P = D.prof[st.sel];
   $('#sndTitle').textContent = (S.sndMode === 'stuve' ? 'Stüve diagram' : 'Skew-T log-P') + ' · ' + D.tz.dh(D.t[st.sel]);
@@ -1723,34 +1835,27 @@ function sndHover(e) {
   x.fillStyle = CV['--text']; x.textAlign = 'left'; x.textBaseline = 'top'; lines.forEach((l, j) => { x.font = FONT(j ? 500 : 700, 11); x.fillText(l, bxx + 8, byy + 7 + j * 15); });
 }
 function renderHodo() {
-  const D = st.D, c = $('#hodo'); if (!D || $('#hodoWrap').hidden) return;
-  const W = c.parentElement.clientWidth || 320, H = sideBySide() && st.snd ? st.snd.H : Math.min(W, 380); const x = sizeCanvas(c, W, H); x.clearRect(0, 0, W, H);
-  const P = D.prof[st.sel]; const pts = [];
-  const hStep = metric() ? 100 / 0.3048 : 250, lblEvery = metric() ? 600 / 0.3048 : 2000;
-  for (let k = 0, ft = 0; ft <= S.tableTopFt + 1; k++, ft = k * hStep) { const q = at(P, D.elev + Math.max(ft, 8) * 0.3048); if (q && ok(q.u)) pts.push({ ft, lbl: k % Math.round(lblEvery / hStep) === 0, u: q.u, v: q.v, ws: q.ws }); }
-  if (pts.length < 3) { x.font = FONT(500, 13); x.fillStyle = CV['--muted']; x.textAlign = 'center'; x.fillText('No upper-air data', W / 2, H / 2); return; }
-  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 32;
-  const mx = Math.max(10, ...pts.map(p => U.w(p.ws))) * 1.08; const ticks = niceTicks(0, mx, 4).filter(t => t > 0); const rmax = ticks[ticks.length - 1] < mx ? ticks[ticks.length - 1] + (ticks[1] - ticks[0] || ticks[0]) : ticks[ticks.length - 1];
-  const sc = R / rmax;
-  x.strokeStyle = CV['--grid-strong']; x.lineWidth = 1; x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.textAlign = 'left'; x.textBaseline = 'bottom';
-  ticks.concat(rmax > ticks[ticks.length - 1] ? [rmax] : []).forEach(t => { x.beginPath(); x.arc(cx, cy, t * sc, 0, Math.PI * 2); x.stroke(); x.fillText(String(Math.round(t)), cx + t * sc * .71 + 2, cy - t * sc * .71); });
+  const D = st.D, c = $('#hodo'); if (!D || !c || !c.offsetParent) return;
+  const W = c.parentElement.clientWidth || 160, H = clamp(Math.round(W * 0.92), 120, 210); const x = sizeCanvas(c, W, H); x.clearRect(0, 0, W, H);
+  const P = D.prof[nowIndex(D)]; const pts = [];
+  const hStep = metric() ? 100 / 0.3048 : 250;
+  for (let k = 0, ft = 0; ft <= S.tableTopFt + 1; k++, ft = k * hStep) { const q = at(P, D.elev + Math.max(ft, 8) * 0.3048); if (q && ok(q.u)) pts.push({ ft, u: q.u, v: q.v, ws: q.ws }); }
+  if (pts.length < 3) { x.font = FONT(500, 11); x.fillStyle = CV['--muted']; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('No upper-air data', W / 2, H / 2); return; }
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 11;
+  const mx = Math.max(10, ...pts.map(p => U.w(p.ws))) * 1.05; const ticks = niceTicks(0, mx, 2).filter(t => t > 0); const st0 = ticks[1] - ticks[0] || ticks[0]; const rmax = ticks[ticks.length - 1] < mx ? ticks[ticks.length - 1] + st0 : ticks[ticks.length - 1];
+  const sc = R / rmax, rings = ticks.concat(rmax > ticks[ticks.length - 1] ? [rmax] : []);
+  x.strokeStyle = CV['--grid-strong']; x.lineWidth = 1; rings.forEach(t => { x.beginPath(); x.arc(cx, cy, t * sc, 0, Math.PI * 2); x.stroke(); });
   x.beginPath(); x.moveTo(cx - R, cy); x.lineTo(cx + R, cy); x.moveTo(cx, cy - R); x.lineTo(cx, cy + R); x.strokeStyle = CV['--grid']; x.stroke();
-  x.font = FONT(600, 10); x.fillStyle = CV['--muted']; x.textBaseline = 'middle'; x.textAlign = 'center';
-  x.fillText('180°', cx, cy - R - 11); x.fillText('360°', cx, cy + R + 11); x.textAlign = 'left'; x.fillText('270°', cx + R + 4, cy); x.textAlign = 'right'; x.fillText('090°', cx - R - 4, cy);
+  x.font = FONT(500, 9); x.fillStyle = CV['--faint']; x.textAlign = 'left'; x.textBaseline = 'bottom'; x.fillText(String(Math.round(rmax)), cx + rmax * sc * .71 + 1, cy - rmax * sc * .71);
+  // rim letters show where the wind comes from (a point at the bottom is a north wind)
+  x.font = FONT(700, 9); x.fillStyle = CV['--muted']; x.textBaseline = 'middle'; x.textAlign = 'center';
+  x.fillText('S', cx, cy - R - 6); x.fillText('N', cx, cy + R + 6); x.textAlign = 'left'; x.fillText('W', cx + R + 3, cy); x.textAlign = 'right'; x.fillText('E', cx - R - 3, cy);
   const px = p => cx + U.w(p.u) * sc, py = p => cy - U.w(p.v) * sc;
   const zone = ft => ft <= S.deployFt ? CV['--s-dew'] : ft <= S.exitFt ? CV['--s-wind'] : CV['--faint'];
-  x.lineWidth = 2.4; x.lineCap = 'round';
+  x.lineWidth = 2; x.lineCap = 'round';
   for (let j = 1; j < pts.length; j++) { x.strokeStyle = zone(pts[j].ft); x.beginPath(); x.moveTo(px(pts[j - 1]), py(pts[j - 1])); x.lineTo(px(pts[j]), py(pts[j])); x.stroke(); }
-  x.font = FONT(600, 9.5); x.textAlign = 'left';
-  const placed = [[NaN, NaN]];
-  const ex0 = at(P, D.elev + S.exitFt * 0.3048), dp0 = at(P, D.elev + S.deployFt * 0.3048); [ex0, dp0].forEach(q => { if (q && ok(q.u)) placed.push([px(q), py(q)]); });
-  pts.forEach(p => { if (!p.lbl) return; x.fillStyle = zone(p.ft); x.beginPath(); x.arc(px(p), py(p), 2.6, 0, Math.PI * 2); x.fill(); const X1 = px(p), Y1 = py(p); if (placed.some(([a, b]) => Math.hypot(a - X1, b - Y1) < 17)) return; placed.push([X1, Y1]); haloText(x, p.ft === 0 ? 'SFC' : kAft(p.ft), X1 + 5, Y1 - 5, CV['--muted'], 'left', FONT(600, 9.5)); });
-  [[S.exitFt, 'Exit'], [S.deployFt, 'Open']].forEach(([ft, t]) => { const q = at(P, D.elev + ft * 0.3048); if (!q || !ok(q.u)) return; const pp = { u: q.u, v: q.v }; x.fillStyle = CV['--surface']; x.strokeStyle = CV['--text']; x.lineWidth = 2; x.beginPath(); x.arc(px(pp), py(pp), 5, 0, Math.PI * 2); x.fill(); x.stroke(); haloText(x, t, px(pp) + 8, py(pp) + 8, CV['--text'], 'left', FONT(700, 10)); });
-  x.fillStyle = CV['--text']; x.beginPath(); x.arc(cx, cy, 2, 0, Math.PI * 2); x.fill();
-  // legend
-  x.font = FONT(500, 10); x.textAlign = 'left'; x.textBaseline = 'middle'; let lx = 6;
-  [[CV['--s-dew'], 'Canopy'], [CV['--s-wind'], 'Freefall'], [CV['--faint'], 'Above exit']].forEach(([col, t]) => { x.fillStyle = col; x.fillRect(lx, H - 10, 12, 3); x.fillStyle = CV['--muted']; x.fillText(t, lx + 16, H - 9); lx += 22 + x.measureText(t).width; });
-  x.textAlign = 'right'; x.fillText(U.wU(), W - 6, H - 9);
+  [[S.exitFt, 'Exit'], [S.deployFt, 'Open']].forEach(([ft, t]) => { const q = at(P, D.elev + ft * 0.3048); if (!q || !ok(q.u)) return; const pp = { u: q.u, v: q.v }; x.fillStyle = CV['--surface']; x.strokeStyle = CV['--text']; x.lineWidth = 1.6; x.beginPath(); x.arc(px(pp), py(pp), 3.5, 0, Math.PI * 2); x.fill(); x.stroke(); haloText(x, t, px(pp) + 6, py(pp) + 6, CV['--text'], 'left', FONT(700, 9)); });
+  x.fillStyle = CV['--text']; x.beginPath(); x.arc(cx, cy, 1.6, 0, Math.PI * 2); x.fill();
 }
 function cloudTop(P, elev, baseM) {
   if (!ok(baseM) || !P || P.length < 3) return NaN;
@@ -1825,7 +1930,7 @@ function renderWT() {
       '<td class="cl">' + (cc != null ? (cc >= 1 ? '<span class="cb" style="width:' + Math.max(2, cc * 0.3) + 'px"></span>' : '') + cc + '%' : '-') + '</td></tr>';
   });
   $('#wtbl').innerHTML = h + '</tbody>';
-  $('#wtNote').textContent = S.wtView === 'hodo' ? 'Hodograph: wind vector by height in ' + U.wU() + '; the rim shows the direction the wind comes from.' : 'Winds aloft: ' + U.wU() + ', shaded rows = freefall, blue rule = freezing level.';
+  $('#wtNote').textContent = U.wU() + ' · shaded rows = freefall · blue rule = freezing level';
 }
 function renderGrid() {
   const D = st.D, el = $('#gridWrap'); if (!D) { el.innerHTML = '<div class="skel" style="height:300px"></div>'; return; }
@@ -1869,7 +1974,7 @@ function renderObs() {
     const cell = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
     h += '<div class="mgrid">' + cell('Wind', (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : '') + sec(U2.w(M.ws))) + cell('Visibility', ok(M.vis) ? (M.vis > 6 ? '10+ mi' : fVis(M.vis * 1609.344)) : '-') + cell('Ceiling', isFinite(M.ceil) ? fAft(M.ceil) + ' AGL' + sec(U2.aFt(M.ceil)) : 'None') +
       cell('Temp / dew', fT(M.t) + ' / ' + fT(M.td) + sec(U2.t(M.t) + ' / ' + U2.t(M.td))) + cell('Altimeter', ok(M.altIn) ? hP(M.altIn / 0.02953) : '-') + cell('Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')) + '</div>';
-    h += '<div class="small muted" style="margin:-4px 0 8px">Sky: ' + esc(sky) + '</div>';
+    h += metarSky(M, sky);
     h += '<div class="raw">' + esc(o.raw) + '<button class="btn sm copy" data-copy="' + esc(o.raw) + '">Copy</button></div>';
     if (st.metar.list.length > 1) {
       h += '<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Last ' + st.metar.list.length + ' observations</summary><div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>Local</th><th>Cat</th><th>Wind</th><th>Vis</th><th>Sky</th><th>T / Td</th><th>Alt</th></tr></thead><tbody>' +
@@ -1897,6 +2002,27 @@ function renderObs() {
   el.innerHTML = h;
   $$('[data-copy]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast('Copy is blocked here. Select the text instead.'); } });
   $('#obsSub').textContent = st.metarStn ? 'METAR ' + st.metarStn + (st.taf && st.taf.id ? ' · TAF ' + st.taf.id : '') : 'Observed and forecast airport weather';
+}
+
+function metarSky(M, skyText) {
+  const VW = clamp(Math.round(($('#obsBody').clientWidth || 600) - 32), 280, 900), VH = 200, pl = 52, pr = 112, pt = 12, pb = 22, pw = VW - pl - pr, ph = VH - pt - pb;
+  const lay = M.clouds.filter(c => ok(c.base)), hiFt = lay.length ? Math.max(...lay.map(c => c.base)) : 0;
+  const top = [3000, 5000, 8000, 10000, 12000, 15000, 20000, 25000, 30000].find(v => v >= hiFt * 1.25 + 600) || 35000;
+  const Y = ft => pt + ph - ft / top * ph;
+  let g = '';
+  niceTicks(0, U.a(top), 5).forEach(v => { const ft = U.aInv(v); if (ft > top + 1) return; const y = Y(ft).toFixed(1); g += '<line class="gl" x1="' + pl + '" x2="' + (VW - 8) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (pl - 8) + '" y="' + y + '" dy="4" text-anchor="end">' + Math.round(v).toLocaleString() + (v === 0 ? ' ' + U.aU() : '') + '</text>'; });
+  const cloud = (cx, yb, sc) => '<g class="cl" transform="translate(' + (cx - 25 * sc).toFixed(1) + ' ' + (yb - 26 * sc).toFixed(1) + ') scale(' + sc + ')"><circle cx="13" cy="16" r="9"/><circle cx="25" cy="11" r="11"/><circle cx="37" cy="15" r="8"/><rect x="5" y="15" width="40" height="11" rx="5.5"/></g>';
+  const full = Math.max(4, Math.round(pw / 40)), COUNT = { FEW: Math.max(1, Math.round(full * 0.22)), SCT: Math.max(2, Math.round(full * 0.45)), BKN: Math.max(3, Math.round(full * 0.72)), OVC: full + 1 };
+  let pills = [], lastPy = Infinity;
+  lay.slice().sort((a, b) => a.base - b.base).forEach((c, j) => {
+    const yb = Y(c.base), cig = isFinite(M.ceil) && c.base === M.ceil;
+    if (c.cover === 'VV') g += '<rect class="vv" x="' + pl + '" y="' + yb.toFixed(1) + '" width="' + pw + '" height="' + (Y(0) - yb).toFixed(1) + '"/>';
+    else { const n = COUNT[c.cover] || 2, sc = 0.82 + (j % 2) * 0.1; for (let k = 0; k < n; k++) { const off = n >= full ? 0 : (j % 2 ? 0.5 : 0.25); g += cloud(pl + ((k + off) / n) * pw + (n >= full ? pw / n / 2 : 0), yb, sc); } }
+    let py = yb - 10; if (lastPy - py < 24) py = lastPy - 24; lastPy = py;
+    pills.push('<g class="pill' + (cig ? ' cig' : '') + '"><rect x="' + (VW - pr + 10) + '" y="' + (py - 10).toFixed(1) + '" width="' + (pr - 18) + '" height="20" rx="10"/><text x="' + (VW - pr + 10 + (pr - 18) / 2) + '" y="' + py.toFixed(1) + '" dy="4" text-anchor="middle"><tspan class="b">' + c.cover + '</tspan> ' + Math.round(U.a(c.base)).toLocaleString() + (c.type ? ' ' + c.type : '') + '</text></g>');
+  });
+  if (!lay.length) g += '<text class="clr" x="' + (pl + pw / 2) + '" y="' + (pt + ph / 2) + '" text-anchor="middle">' + (M.clear ? (/CLR/.test(M.raw) ? 'Clear below ' + fAft(12000) + ' (automated)' : 'Sky clear') : 'No cloud layers reported') + '</text>';
+  return '<div class="sky" role="img" aria-label="Sky: ' + esc(skyText) + '"><svg viewBox="0 0 ' + VW + ' ' + VH + '" width="' + VW + '" height="' + VH + '" aria-hidden="true">' + g + pills.join('') + '</svg></div>';
 }
 
 /* ============================================================
@@ -2080,7 +2206,7 @@ function renderSkeletons() {
   $('#mg').style.display = 'none';
   const w = $('#mgWrap'); if (!$('#mgSkel')) { const d = document.createElement('div'); d.id = 'mgSkel'; d.className = 'skel'; d.style.cssText = 'height:640px;margin:12px 16px'; w.appendChild(d); }
   renderNow(); renderDays(); renderGrid();
-  ['#snd', '#hodo'].forEach(id => { const c = $(id); const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); });
+  ['#snd'].forEach(id => { const c = $(id); const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); });
   $('#wtbl').innerHTML = ''; $('#sumList').innerHTML = ''; $('#sumSub').textContent = 'For the selected hour';
 }
 function clearSkel() { const s = $('#mgSkel'); if (s) s.remove(); }
@@ -2209,7 +2335,8 @@ function syncControls() {
   $('#airTop').onchange = e => { S.airTopFt = +e.target.value; saveS(); if (st.D) { buildGrid(st.D); renderMG(); } };
   segInit('#sndMode', S.sndMode, v => { S.sndMode = v; saveS(); renderSnd(); });
   segInit('#sndTop', S.sndTop, v => { S.sndTop = +v; saveS(); renderSnd(); });
-  segInit('#wtView', S.wtView, v => { S.wtView = v; saveS(); if (st.D) renderProfile(); });
+  ['#tMetar', '#tMetar2'].forEach(id => { $(id).onclick = () => { S.metarCmp = !S.metarCmp; saveS(); renderNow(); if (S.metarCmp && S.open.now === false) { S.open.now = true; saveS(); applyCollapsibles(); renderNow(); } }; });
+  syncMetarToggles();
   segInit('#gridStep', S.gridStep, v => { S.gridStep = +v; saveS(); renderGrid(); });
   segInit('#mapLayer', S.mapLayer, v => { S.mapLayer = v; saveS(); renderMap(); });
   $('#hSlider').oninput = e => select(+e.target.value, false);
@@ -2224,6 +2351,7 @@ function applyCollapsibles() {
 }
 function onExpand(k) {
   if (k === 'cmp') { renderCmp(); return; }
+  if (k === 'now') { renderNow(); return; }
   if (!st.D) return;
   if (k === 'sum') renderSummary(); else if (k === 'grid') renderGrid();
 }
@@ -2235,6 +2363,28 @@ function initCollapsibles() {
     const k = p.dataset.c; S.open[k] = S.open[k] === false; saveS(); applyCollapsibles(); if (S.open[k]) onExpand(k);
   }));
 }
+/* location and daily timeline stick under the toolbar while scrolling (wider screens only) */
+function initSticky() {
+  const hdr = $('.top'), stick = $('#stick'), sent = $('#stickTop'), mq = matchMedia('(min-width: 701px) and (min-height: 641px)');
+  let io = null, hh = 0;
+  const setStuck = on => {
+    on = on && mq.matches;
+    if (on === stick.classList.contains('stuck')) return;
+    if (on) { const h0 = stick.offsetHeight; stick.classList.add('stuck'); stick.style.marginBottom = Math.max(0, h0 - stick.offsetHeight) + 'px'; }
+    else { stick.classList.remove('stuck'); stick.style.marginBottom = ''; }
+    if (st.map) setTimeout(() => st.map.invalidateSize(), 50);
+  };
+  const watch = () => {
+    hh = hdr.offsetHeight; document.documentElement.style.setProperty('--hdr', hh + 'px');
+    if (io) io.disconnect();
+    if (!window.IntersectionObserver) return;
+    io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < hh + 2), { rootMargin: '-' + (hh + 1) + 'px 0px 0px 0px', threshold: 0 });
+    io.observe(sent);
+  };
+  watch();
+  if (window.ResizeObserver) new ResizeObserver(debounce(() => { if (Math.abs(hdr.offsetHeight - hh) > 1) watch(); }, 100)).observe(hdr);
+  mq.addEventListener && mq.addEventListener('change', () => { if (!mq.matches) setStuck(false); else watch(); });
+}
 function initListeners() {
   const mg = $('#mg');
   mg.addEventListener('pointermove', e => mgPointer(e, false));
@@ -2245,7 +2395,7 @@ function initListeners() {
   $('#cmpGrid').addEventListener('pointerleave', cmpLeave);
   const stn = (id, key) => { const inp = $(id); const apply = () => { const v = inp.value.trim().toUpperCase(); const o = stnOverrides(); o[st.loc.id] = Object.assign({}, o[st.loc.id], { [key]: v || undefined }); store.set('jw.stn', o); st.metar = null; st.taf = null; st.stnPos = null; loadObs(st.req); }; inp.addEventListener('change', apply); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); }); };
   stn('#metarId', 'metar'); stn('#tafId', 'taf');
-  initCollapsibles();
+  initCollapsibles(); initSticky();
   $('#openSettings').onclick = openSettings; $('#closeSettings').onclick = closeSettings;
   $('#settings').addEventListener('pointerdown', e => { if (e.target.id === 'settings') closeSettings(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#settings').classList.contains('open')) closeSettings(); });
@@ -2330,7 +2480,7 @@ function boot() {
   const last = store.get('jw.loc', null);
   st.loc = last && ok(last.lat) ? (PRESETS.find(p => p.id === last.id) || last) : (PRESETS.find(p => p.id === DEFAULT_LOCATION) || PRESETS[0]);
   let lastW = 0;
-  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderMG(); renderProfile(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
+  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
   ro.observe(document.body);
   loadAll();
   // keep "now" fresh; reload data every 30 minutes while open
