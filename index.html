@@ -443,6 +443,25 @@ button,input,select{font:inherit;color:inherit}
 .taf-tl .seg2{position:absolute;top:0;height:24px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;border-right:2px solid var(--surface)}
 .taf-tl .ov2{position:absolute;top:27px;height:12px;border-radius:3px;opacity:.85;font-size:9.5px;color:#fff;font-weight:700;padding-left:4px;line-height:12px;overflow:hidden;white-space:nowrap}
 .stn{display:flex;gap:6px;align-items:center}
+.mwrap{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start;margin-bottom:10px}
+.mwrap .sky{margin:0}
+.mlist{margin:0;font-size:12.5px}
+.mlist div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
+.mlist div:last-child{border-bottom:0}
+.mlist dt{color:var(--muted);white-space:nowrap}
+.mlist dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.mlist .u2{margin:0 6px 0 0;font-size:10.5px}
+.mlist .pv{white-space:nowrap}
+@media(max-width:560px){.mwrap{grid-template-columns:minmax(0,1fr)}}
+.sky .jl{stroke:#16181d;stroke-opacity:.45;stroke-dasharray:5 4}
+:root.dark .sky .jl{stroke:#fff;stroke-opacity:.4}
+.sky .jt{fill:#3b424d;font:700 10px var(--font);paint-order:stroke;stroke:#e6e9ed;stroke-width:3px;stroke-linejoin:round}
+:root.dark .sky .jt{fill:#dfe3e8;stroke:#20242b}
+.tafd>summary{list-style:none;cursor:pointer;margin:6px 0}
+.tafd>summary::-webkit-details-marker{display:none}
+.tafd>summary .chev{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;flex:none;transform:rotate(-90deg)}
+.tafd[open]>summary .chev{transform:none}
+.tafd[open]>summary{margin-bottom:10px}
 .sky{position:relative;margin:0 0 12px;border-radius:var(--r-sm);overflow:hidden;background:linear-gradient(180deg,#c3c8d0,#eceef1);border:1px solid var(--border)}
 :root.dark .sky{background:linear-gradient(180deg,#2a2f37,#181b20)}
 .sky svg{display:block;width:100%;height:auto}
@@ -463,10 +482,18 @@ button,input,select{font:inherit;color:inherit}
 #mapPanel{display:flex;flex-direction:column}
 #mapBody{flex:1;display:flex;flex-direction:column}
 #mapCtl:empty{display:none}
-.mctl{display:grid;gap:8px;padding:10px 16px 12px;border-bottom:1px solid var(--border);font-size:12.5px}
+.mctl{padding:6px 16px;border-bottom:1px solid var(--border);font-size:12.5px}
+.mctl>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:28px}
+.mctl>summary::-webkit-details-marker{display:none}
+.mctl>summary .chev{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;flex:none;transform:rotate(-90deg)}
+.mctl[open]>summary .chev{transform:none}
+.mctl .msum{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mctl .msum b{color:var(--text);font-weight:600}
+.mctl[open]>summary{margin-bottom:6px}
+.mctl .mrow+.mrow{margin-top:6px}
 .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.mrow .ml{font-family:'Roboto Condensed','Arial Narrow','Inter',sans-serif;font-weight:700;font-size:14px;min-width:96px}
-.mrow .ml2{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500;margin-left:4px}
+.mrow .ml,.mctl .ml{font-family:'Roboto Condensed','Arial Narrow','Inter',sans-serif;font-weight:700;font-size:14px}
+.mrow .ml2{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500}
 .mrow .mv{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mrow .mv.w{min-width:88px}
 .mrow .mv .u2{display:block;margin:0;font-size:10.5px}
@@ -477,6 +504,12 @@ button,input,select{font:inherit;color:inherit}
 .tgt{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#dc3c3d 0 22%,#fff 23% 45%,#dc3c3d 46% 70%,#fff 71%);box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:grab}
 .alt-lbl{font:700 10.5px var(--font);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;white-space:nowrap}
 #map.pick,#map.pick .leaflet-interactive{cursor:crosshair}
+.mapbtns{display:flex;background:var(--surface)}
+.mapbtns button{border:0;background:var(--surface);color:var(--text);font:600 12px var(--font);padding:0 10px;height:30px;cursor:pointer}
+.mapbtns button+button{border-left:1px solid var(--border-strong)}
+.mapbtns button:hover{background:var(--surface-2)}
+.mapbtns button.on{background:var(--accent);color:#fff}
+.ring-lbl{font:700 10px var(--font);color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap}
 #map{flex:1;min-height:420px;border-radius:0 0 var(--r) var(--r);position:relative;z-index:0}
 .leaflet-container{font:12px/1.4 var(--font);background:var(--surface-2)}
 .spot-lbl{width:max-content;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
@@ -644,8 +677,10 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.9';
+const APP_VERSION = '3.0';
 const MAP_BETA = /*MAP_BETA*/false;   // interactive spot planner, preview builds only
+const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
+const PAST_H = 4;                      // hours of history shown in the 12h, 24h and 48h ranges
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -687,7 +722,7 @@ const DEF = {
   cmpChart: 'wind',   // comparison chart shown: 'wind', 'gust', 'exit', 'temp', 'cloud', 'prob'
   metarCmp: false,    // show the latest METAR beside the model values in Current conditions
   sfcShow: { temp: true, dew: true, wind: true, gust: true, precip: true, pres: true },  // surface chart series
-  open: { now: true, prof: true, sum: true, grid: false, obs: true, map: true, cmp: true }   // collapsible sections: true = expanded
+  open: { now: true, prof: true, sum: true, grid: false, obs: true, map: true, cmp: true, taf: false, spot: false }   // collapsible sections: true = expanded
 };
 const saved = store.get('jw.settings', {});
 const S = Object.assign({}, DEF, saved, { units: Object.assign({}, DEF.units, saved.units || {}), sfcShow: Object.assign({}, DEF.sfcShow, saved.sfcShow || {}), open: Object.assign({}, DEF.open, saved.open || {}) });
@@ -864,6 +899,7 @@ function omURL(loc, model, days, levels) {
   const hourly = SURF.concat(levels.flatMap(l => PVARS.map(v => v + '_' + l + 'hPa')));
   const q = new URLSearchParams({ latitude: loc.lat.toFixed(5), longitude: loc.lon.toFixed(5), hourly: hourly.join(','), daily: DAILY.join(','), current: CURR.join(','), timezone: 'auto', timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: String(days), models: model });
   if (ok(loc.elevFt)) q.set('elevation', (loc.elevFt * 0.3048).toFixed(1));
+  if (rangeHours(S.range)) q.set('past_days', '1');   // history for the hours just after midnight
   return 'https://api.open-meteo.com/v1/forecast?' + q.toString();
 }
 async function loadForecast(loc, model, days) {
@@ -875,6 +911,7 @@ function cmpURL(loc, models, days) {
   const hourly = ['temperature_2m', 'wind_speed_10m', 'wind_gusts_10m', 'cloud_cover', 'precipitation', 'precipitation_probability'].concat(CMP_LV.flatMap(l => ['wind_speed_' + l + 'hPa', 'wind_direction_' + l + 'hPa', 'geopotential_height_' + l + 'hPa']));
   const q = new URLSearchParams({ latitude: loc.lat.toFixed(5), longitude: loc.lon.toFixed(5), hourly: hourly.join(','), timezone: 'auto', timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: String(days), models: models.join(',') });
   if (ok(loc.elevFt)) q.set('elevation', (loc.elevFt * 0.3048).toFixed(1));
+  if (rangeHours(S.range)) q.set('past_days', '1');
   return 'https://api.open-meteo.com/v1/forecast?' + q.toString();
 }
 async function geocode(name) {
@@ -1129,9 +1166,9 @@ function parseTaf(raw) {
 /* ---------- forecast processing ---------- */
 function build(om, loc, hours) {
   let h = om.hourly || {};
-  if (hours) { // short ranges: start at the current hour
+  if (hours) { // short ranges: the last few hours, then the next `hours` hours
     const tt = h.time || [], now = Date.now() / 1000; let a = 0; for (let i = 0; i < tt.length; i++) if (tt[i] <= now) a = i;
-    const b = Math.min(tt.length, a + hours), h2 = {}; for (const k in h) h2[k] = Array.isArray(h[k]) ? h[k].slice(a, b) : h[k]; h = h2;
+    const b = Math.min(tt.length, a + hours), a0 = Math.max(0, a - PAST_H), h2 = {}; for (const k in h) h2[k] = Array.isArray(h[k]) ? h[k].slice(a0, b) : h[k]; h = h2;
   }
   const N = (h.time || []).length;
   const elev = loc.elevFt * 0.3048;
@@ -1489,6 +1526,8 @@ function renderMG() {
   }
   // panels
   panelAir(x, D, lay, X, X0); panelSfc(x, D, lay, X, X0);
+  // past hours: a light veil so history reads differently from forecast
+  const n0 = nowIndex(D); if (n0 > 0) { x.fillStyle = isDark() ? 'rgba(12,13,16,.38)' : 'rgba(255,255,255,.42)'; ['air', 'sfc'].forEach(id => { const p = P[id]; x.fillRect(L, p.top, n0 * cw, p.bot - p.top); }); x.font = FONT(600, 10); x.fillStyle = CV['--faint']; x.textAlign = 'left'; x.textBaseline = 'middle'; if (n0 * cw > 40) x.fillText('Past', L + 5, P.air.top + 9); }
   // now line
   const nowF = (Date.now() / 1000 - D.t[0]) / 3600;
   if (nowF >= 0 && nowF < N) { const nx = L + (nowF + 0.5) * cw; x.strokeStyle = CV['--text']; x.globalAlpha = .55; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(nx, yTop); x.lineTo(nx, yBot); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Now', nx, yBot + 9, CV['--text'], 'center', FONT(700, 10)); }
@@ -2020,7 +2059,7 @@ function renderWT() {
   $('#wtNote').textContent = U.wU() + ' · shaded rows = freefall · blue rule = freezing level';
 }
 function renderGrid() {
-  const D = st.D, el = $('#gridWrap'); if (!D) { el.innerHTML = '<div class="skel" style="height:300px"></div>'; return; }
+  const D = st.D, el = $('#gridWrap'); if (!el) return; if (!D) { el.innerHTML = '<div class="skel" style="height:300px"></div>'; return; }
   if (!D.hasUpper) { el.innerHTML = '<div class="empty">No upper-air data from ' + esc(modelName(omModel())) + '.</div>'; return; }
   const step = S.gridStep, n0 = nowIndex(D); let start = n0 - (D.lh[n0] % step); if (start < 0) start = 0;
   const ncol = step === 1 ? 36 : 24; const cols = []; for (let i = start; i < D.N && cols.length < ncol; i += step) cols.push(i);
@@ -2058,10 +2097,15 @@ function renderObs() {
     const o = st.metar.list[0], M = parseMetar(o.raw);
     h += '<div class="metar-top"><span class="fc" style="background:' + CAT_COLOR[M.cat] + '">' + M.cat + '</span><b>' + esc(M.id) + '</b><span class="muted small">' + esc(tz.dh(o.time)) + ' local · ' + esc(ago(o.time)) + (M.auto ? ' · automated' : '') + '</span><span class="tiny faint" style="margin-left:auto">' + esc(st.metar.src) + '</span></div>';
     const sky = M.clouds.length ? M.clouds.map(c => c.cover + ' ' + kAft(c.base) + (c.type ? ' ' + c.type : '')).join(', ') : (M.clear ? 'Clear' : '-');
-    const cell = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
-    h += '<div class="mgrid">' + cell('Wind', (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : '') + sec(U2.w(M.ws))) + cell('Visibility', ok(M.vis) ? (M.vis > 6 ? '10+ mi' : fVis(M.vis * 1609.344)) : '-') + cell('Ceiling', isFinite(M.ceil) ? fAft(M.ceil) + ' AGL' + sec(U2.aFt(M.ceil)) : 'None') +
-      cell('Temp / dew', fT(M.t) + ' / ' + fT(M.td) + sec(U2.t(M.t) + ' / ' + U2.t(M.td))) + cell('Altimeter', ok(M.altIn) ? hP(M.altIn / 0.02953) : '-') + cell('Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')) + '</div>';
-    h += metarSky(M, sky);
+    const u2f = x => S.u2 && x ? '<span class="u2">' + x + '</span>' : '';
+    const cell = (k, v, s2) => '<div><dt>' + k + '</dt><dd>' + u2f(s2) + '<span class="pv">' + v + '</span></dd></div>';
+    h += '<div class="mwrap"><div class="mchart">' + metarSky(M, sky) + '</div><dl class="mlist">' +
+      cell('Wind', (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : ''), U2.w(M.ws)) +
+      cell('Visibility', ok(M.vis) ? (M.vis > 6 ? '10+ mi' : fVis(M.vis * 1609.344)) : '-') +
+      cell('Ceiling', isFinite(M.ceil) ? fAft(M.ceil) : 'None', isFinite(M.ceil) ? U2.aFt(M.ceil) : '') +
+      cell('Temp / dew', fT(M.t) + ' / ' + fT(M.td), U2.t(M.t) + ' / ' + U2.t(M.td)) +
+      cell('Altimeter', ok(M.altIn) ? fP(M.altIn / 0.02953) : '-', ok(M.altIn) ? U2.p(M.altIn / 0.02953) : '') +
+      cell('Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')) + '</dl></div>';
     h += '<div class="raw">' + esc(o.raw) + '<button class="btn sm copy" data-copy="' + esc(o.raw) + '">Copy</button></div>';
     if (st.metar.decoded) h += '<div class="tiny faint" style="margin-top:6px">NWS does not publish the raw METAR text for this station, so this line is rebuilt from the NWS decoded observation. Remarks are not included.</div>';
     if (st.metar.list.length > 1) {
@@ -2070,12 +2114,12 @@ function renderObs() {
         '</tbody></table></div></details>';
     }
   }
-  h += '<div style="height:1px;background:var(--border);margin:16px 0"></div>';
-  if (st.taf === null) h += '<div class="skel" style="height:110px"></div>';
+  h += '<div style="height:1px;background:var(--border);margin:12px 0 4px"></div>';
+  if (st.taf === null) h += '<div class="skel" style="height:40px"></div>';
   else if (!st.taf.id) h += '<div class="small muted">No TAF found for ' + esc((st.tafCands || []).join(', ') || 'nearby airports') + '. Enter another station in the TAF box.</div>';
   else {
     const T = parseTaf(st.taf.raw); const t0 = T.from, t1 = T.to;
-    h += '<div class="metar-top"><b>TAF ' + esc(T.id) + '</b><span class="muted small">' + (ok(t0) ? 'Valid ' + esc(tz.dh(t0)) + ' to ' + esc(tz.dh(t1)) : '') + '</span><span class="tiny faint" style="margin-left:auto">' + esc(st.taf.src) + '</span></div>';
+    h += '<details class="tafd" id="tafD"' + (S.open.taf ? ' open' : '') + '><summary class="metar-top"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><b>TAF ' + esc(T.id) + '</b><span class="muted small">' + (ok(t0) ? 'Valid ' + esc(tz.dh(t0)) + ' to ' + esc(tz.dh(t1)) : '') + (T.groups[0] ? ' · starts ' + T.groups[0].cat : '') + '</span><span class="tiny faint" style="margin-left:auto">' + esc(st.taf.src) + '</span></summary>';
     if (ok(t0) && ok(t1) && t1 > t0) {
       const pct = t => clamp((t - t0) / (t1 - t0) * 100, 0, 100);
       h += '<div class="taf-tl">' + T.groups.filter(g => g.type === 'BASE' || g.type === 'FM').map(g => { const a = pct(g.from), b = pct(g.to); return '<div class="seg2" style="left:' + a + '%;width:' + (b - a) + '%;background:' + CAT_COLOR[g.cat] + '" title="' + esc(tz.dh(g.from) + ' ' + g.cat) + '">' + (b - a > 9 ? g.cat : '') + '</div>'; }).join('') +
@@ -2086,31 +2130,35 @@ function renderObs() {
       '</tbody></table></div>';
     h += '<div class="raw" style="margin-top:10px">' + esc(T.raw.replace(/\s+(FM\d{6}|TEMPO|BECMG|PROB\d{2})/g, '\n  $1')) + '<button class="btn sm copy" data-copy="' + esc(T.raw) + '">Copy</button></div>';
     if (st.metarStn && T.id !== st.metarStn) h += '<div class="tiny faint" style="margin-top:6px">TAF is for ' + esc(T.id) + ', not the dropzone field. Conditions can differ.</div>';
+    h += '</details>';
   }
   el.innerHTML = h;
+  const td = $('#tafD'); if (td) td.addEventListener('toggle', () => { S.open.taf = td.open; saveS(); });
   $$('[data-copy]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast('Copy is blocked here. Select the text instead.'); } });
   $('#obsSub').textContent = st.metarStn ? 'METAR ' + st.metarStn + (st.taf && st.taf.id ? ' · TAF ' + st.taf.id : '') : 'Observed and forecast airport weather';
 }
 
 function metarSky(M, skyText) {
-  const VW = clamp(Math.round(($('#obsBody').clientWidth || 600) - 32), 280, 900), VH = 200, pl = 52, pr = 112, pt = 12, pb = 22, pw = VW - pl - pr, ph = VH - pt - pb;
+  const bw = ($('#obsBody').clientWidth || 600) - 32, VW = clamp(Math.round(bw > 470 ? bw - 222 : bw), 240, 900), VH = 214, pl = 46, pr = 92, pt = 10, pb = 20, pw = VW - pl - pr, ph = VH - pt - pb;
   const lay = M.clouds.filter(c => ok(c.base)), hiFt = lay.length ? Math.max(...lay.map(c => c.base)) : 0;
-  const top = [3000, 5000, 8000, 10000, 12000, 15000, 20000, 25000, 30000].find(v => v >= hiFt * 1.25 + 600) || 35000;
+  const top = Math.max(S.airTopFt, Math.ceil(hiFt * 1.12 / 1000) * 1000);
   const Y = ft => pt + ph - ft / top * ph;
   let g = '';
-  niceTicks(0, U.a(top), 5).forEach(v => { const ft = U.aInv(v); if (ft > top + 1) return; const y = Y(ft).toFixed(1); g += '<line class="gl" x1="' + pl + '" x2="' + (VW - 8) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (pl - 8) + '" y="' + y + '" dy="4" text-anchor="end">' + Math.round(v).toLocaleString() + (v === 0 ? ' ' + U.aU() : '') + '</text>'; });
+  niceTicks(0, U.a(top), 5).forEach(v => { const ft = U.aInv(v); if (ft > top + 1) return; const y = Y(ft).toFixed(1); g += '<line class="gl" x1="' + pl + '" x2="' + (VW - 6) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (pl - 6) + '" y="' + y + '" dy="4" text-anchor="end">' + (v === 0 ? '0 ' + U.aU() : kAft(ft)) + '</text>'; });
+  let jl = '';   // exit and opening lines under the clouds, their labels on top
+  [[S.exitFt, 'Exit'], [S.deployFt, 'Open']].forEach(([ft, t]) => { if (ft >= top) return; const y = Y(ft).toFixed(1); g += '<line class="jl" x1="' + pl + '" x2="' + (VW - pr + 4) + '" y1="' + y + '" y2="' + y + '"/>'; jl += '<text class="jt" x="' + (pl + 4) + '" y="' + y + '" dy="-3">' + t + ' ' + kAft(ft) + '</text>'; });
   const cloud = (cx, yb, sc) => '<g class="cl" transform="translate(' + (cx - 25 * sc).toFixed(1) + ' ' + (yb - 26 * sc).toFixed(1) + ') scale(' + sc + ')"><circle cx="13" cy="16" r="9"/><circle cx="25" cy="11" r="11"/><circle cx="37" cy="15" r="8"/><rect x="5" y="15" width="40" height="11" rx="5.5"/></g>';
-  const full = Math.max(4, Math.round(pw / 40)), COUNT = { FEW: Math.max(1, Math.round(full * 0.22)), SCT: Math.max(2, Math.round(full * 0.45)), BKN: Math.max(3, Math.round(full * 0.72)), OVC: full + 1 };
+  const full = Math.max(4, Math.round(pw / 30)), COUNT = { FEW: Math.max(1, Math.round(full * 0.22)), SCT: Math.max(2, Math.round(full * 0.45)), BKN: Math.max(3, Math.round(full * 0.72)), OVC: full + 1 };
   let pills = [], lastPy = Infinity;
   lay.slice().sort((a, b) => a.base - b.base).forEach((c, j) => {
     const yb = Y(c.base), cig = isFinite(M.ceil) && c.base === M.ceil;
     if (c.cover === 'VV') g += '<rect class="vv" x="' + pl + '" y="' + yb.toFixed(1) + '" width="' + pw + '" height="' + (Y(0) - yb).toFixed(1) + '"/>';
-    else { const n = COUNT[c.cover] || 2, sc = 0.82 + (j % 2) * 0.1; for (let k = 0; k < n; k++) { const off = n >= full ? 0 : (j % 2 ? 0.5 : 0.25); g += cloud(pl + ((k + off) / n) * pw + (n >= full ? pw / n / 2 : 0), yb, sc); } }
-    let py = yb - 10; if (lastPy - py < 24) py = lastPy - 24; lastPy = py;
-    pills.push('<g class="pill' + (cig ? ' cig' : '') + '"><rect x="' + (VW - pr + 10) + '" y="' + (py - 10).toFixed(1) + '" width="' + (pr - 18) + '" height="20" rx="10"/><text x="' + (VW - pr + 10 + (pr - 18) / 2) + '" y="' + py.toFixed(1) + '" dy="4" text-anchor="middle"><tspan class="b">' + c.cover + '</tspan> ' + Math.round(U.a(c.base)).toLocaleString() + (c.type ? ' ' + c.type : '') + '</text></g>');
+    else { const n = COUNT[c.cover] || 2, sc = 0.6 + (j % 2) * 0.08; for (let k = 0; k < n; k++) { const off = n >= full ? 0 : (j % 2 ? 0.5 : 0.25); g += cloud(pl + ((k + off) / n) * pw + (n >= full ? pw / n / 2 : 0), yb, sc); } }
+    let py = yb - 8; if (lastPy - py < 21) py = lastPy - 21; lastPy = py;
+    pills.push('<g class="pill' + (cig ? ' cig' : '') + '"><rect x="' + (VW - pr + 8) + '" y="' + (py - 9).toFixed(1) + '" width="' + (pr - 12) + '" height="18" rx="9"/><text x="' + (VW - pr + 8 + (pr - 12) / 2) + '" y="' + py.toFixed(1) + '" dy="4" text-anchor="middle"><tspan class="b">' + c.cover + '</tspan> ' + Math.round(U.a(c.base)).toLocaleString() + (c.type ? ' ' + c.type : '') + '</text></g>');
   });
   if (!lay.length) g += '<text class="clr" x="' + (pl + pw / 2) + '" y="' + (pt + ph / 2) + '" text-anchor="middle">' + (M.clear ? (/CLR/.test(M.raw) ? 'Clear below ' + fAft(12000) + ' (automated)' : 'Sky clear') : 'No cloud layers reported') + '</text>';
-  return '<div class="sky" role="img" aria-label="Sky: ' + esc(skyText) + '"><svg viewBox="0 0 ' + VW + ' ' + VH + '" width="' + VW + '" height="' + VH + '" aria-hidden="true">' + g + pills.join('') + '</svg></div>';
+  return '<div class="sky" role="img" aria-label="Sky: ' + esc(skyText) + '"><svg viewBox="0 0 ' + VW + ' ' + VH + '" width="' + VW + '" height="' + VH + '" aria-hidden="true">' + g + jl + pills.join('') + '</svg></div>';
 }
 
 /* ============================================================
@@ -2214,21 +2262,31 @@ const acrossTxt = v => Math.abs(v) < 0.05 ? 'on line' : Math.abs(v).toFixed(1) +
 function renderSpotCtl(sp, c) {
   const el = $('#mapCtl'); if (!el) return;
   const km = v => S.u2 ? '<span class="u2">' + (Math.abs(v) * 1.609344).toFixed(2) + ' km</span>' : '';
-  el.innerHTML = '<div class="mctl">' +
-    '<div class="mrow"><span class="ml">Jump run</span><div class="seg" id="jrMode" role="group" aria-label="Jump run direction"><button data-v="uppers" title="Fly straight into the winds aloft">Uppers</button><button data-v="axis" title="Fly along the runway axis, in the direction closest to into the uppers">Runway</button><button data-v="manual">Manual</button></div>' +
+  const auto = !ok(sp.along) && !ok(sp.across), modeName = { uppers: 'into uppers', axis: 'runway axis', manual: 'manual' }[sp.mode];
+  const summary = c ? 'Jump run <b>' + String(c.H).padStart(3, '0') + '°</b> ' + modeName + ' · exit <b>' + alongTxt(c.along) + '</b>' + (Math.abs(c.across) >= 0.05 ? ', <b>' + acrossTxt(c.across) + '</b>' : '') + (auto ? ' (auto)' : '') : 'Waiting for forecast data';
+  el.innerHTML = '<details class="mctl" id="spotCtl"' + (S.open.spot ? ' open' : '') + '><summary><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="ml">Spot</span><span class="msum">' + summary + '</span></summary>' +
+    '<div class="mrow"><span class="ml2">Jump run</span><div class="seg" id="jrMode" role="group" aria-label="Jump run direction"><button data-v="uppers" title="Fly straight into the winds aloft">Uppers</button><button data-v="axis" title="Fly along the runway axis, in the direction closest to into the uppers">Runway</button><button data-v="manual">Manual</button></div>' +
     '<button class="stepb" data-jr="-5" aria-label="Turn jump run left 5 degrees">−</button><b class="mv">' + (c ? String(c.H).padStart(3, '0') + '°' : '-') + '</b><button class="stepb" data-jr="5" aria-label="Turn jump run right 5 degrees">+</button>' +
-    '<label class="ml2">Axis <input class="input" id="jrAxis" type="number" min="0" max="359" step="10" value="' + (ok(sp.axis) ? String(Math.round(sp.axis)).padStart(3, '0') : '') + '" placeholder="e.g. 170"></label></div>' +
-    '<div class="mrow"><span class="ml">Exit point</span><span class="ml2">Along</span><button class="stepb" data-off="along" data-d="-0.1" aria-label="Move exit point 0.1 mile earlier">−</button><b class="mv w">' + (c ? alongTxt(c.along) + km(c.along) : '-') + '</b><button class="stepb" data-off="along" data-d="0.1" aria-label="Move exit point 0.1 mile later">+</button>' +
-    '<span class="ml2">Across</span><button class="stepb" data-off="across" data-d="-0.1" aria-label="Move exit point 0.1 mile left">−</button><b class="mv w">' + (c ? acrossTxt(c.across) + km(c.across) : '-') + '</b><button class="stepb" data-off="across" data-d="0.1" aria-label="Move exit point 0.1 mile right">+</button>' +
-    '<span class="tiny faint">' + (c && !ok(sp.along) && !ok(sp.across) ? 'auto: opens over the target' : 'set by you') + '</span><button class="btn sm" id="spotAuto">Auto</button></div>' +
-    '<div class="mrow"><span class="ml">Landing target</span><button class="btn sm' + (st.tgtPick ? ' primary' : '') + '" id="tgtPick">' + (st.tgtPick ? 'Click the map' : 'Place on map') + '</button><button class="btn sm ghost" id="tgtReset">Use airport</button><span class="tiny faint">or drag the target</span></div></div>';
+    '<label class="ml2">Axis <input class="input" id="jrAxis" type="number" min="0" max="359" step="10" value="' + (ok(sp.axis) ? String(Math.round(sp.axis)).padStart(3, '0') : '') + '" placeholder="170"></label></div>' +
+    '<div class="mrow"><span class="ml2">Exit along</span><button class="stepb" data-off="along" data-d="-0.1" aria-label="Move exit point 0.1 mile earlier">−</button><b class="mv w">' + (c ? alongTxt(c.along) + km(c.along) : '-') + '</b><button class="stepb" data-off="along" data-d="0.1" aria-label="Move exit point 0.1 mile later">+</button>' +
+    '<span class="ml2">across</span><button class="stepb" data-off="across" data-d="-0.1" aria-label="Move exit point 0.1 mile left">−</button><b class="mv w">' + (c ? acrossTxt(c.across) + km(c.across) : '-') + '</b><button class="stepb" data-off="across" data-d="0.1" aria-label="Move exit point 0.1 mile right">+</button>' +
+    '<button class="chip" id="spotAuto" aria-pressed="' + auto + '" title="Auto places the exit so you open over the target">Auto</button></div></details>';
+  const dd = $('#spotCtl'); dd.addEventListener('toggle', () => { S.open.spot = dd.open; saveS(); });
   $$('#jrMode button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === sp.mode)); b.onclick = () => { spotSet(st.loc, { mode: b.dataset.v, hdg: b.dataset.v === 'manual' && c ? c.H : sp.hdg }); renderMap(); }; });
   $$('[data-jr]', el).forEach(b => b.onclick = () => { if (!c) return; spotSet(st.loc, { mode: 'manual', hdg: (c.H + +b.dataset.jr + 360) % 360 }); renderMap(); });
   $$('[data-off]', el).forEach(b => b.onclick = () => { if (!c) return; const k = b.dataset.off; spotSet(st.loc, { along: c.along, across: c.across, [k]: r1(c[k] + +b.dataset.d) }); renderMap(); });
-  $('#spotAuto').onclick = () => { spotSet(st.loc, { along: null, across: null }); renderMap(); };
+  $('#spotAuto').onclick = () => { if (auto && c) spotSet(st.loc, { along: c.along, across: c.across }); else spotSet(st.loc, { along: null, across: null }); renderMap(); };
   $('#jrAxis').onchange = e => { const v = parseFloat(e.target.value); spotSet(st.loc, { axis: ok(v) ? ((v % 360) + 360) % 360 : null, mode: ok(v) ? 'axis' : sp.mode }); renderMap(); };
-  $('#tgtPick').onclick = () => { st.tgtPick = !st.tgtPick; renderMap(); };
-  $('#tgtReset').onclick = () => { spotSet(st.loc, { tLat: null, tLon: null }); st.tgtPick = false; renderMap(); };
+}
+// Map buttons for the landing target (top right of the map)
+function spotTargetControl(L0) {
+  const C = L0.Control.extend({ options: { position: 'topright' }, onAdd() {
+    const d = L0.DomUtil.create('div', 'leaflet-bar mapbtns'); d.innerHTML = '<button type="button" id="tgtPick" title="Click, then click the map to place the landing target">Move target</button><button type="button" id="tgtReset" title="Put the landing target back on the airport">Airport</button>';
+    L0.DomEvent.disableClickPropagation(d);
+    d.querySelector('#tgtPick').onclick = () => { st.tgtPick = !st.tgtPick; renderMap(); };
+    d.querySelector('#tgtReset').onclick = () => { spotSet(st.loc, { tLat: null, tLon: null }); st.tgtPick = false; st.mapFit = true; renderMap(); };
+    return d; } });
+  return new C();
 }
 function renderSpot() {
   const el = $('#map'); const L0 = window.L;
@@ -2239,10 +2297,12 @@ function renderSpot() {
     st.mapLayers = { sat: L0.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }), map: L0.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }) };
     st.mapGroup = L0.layerGroup().addTo(st.map);
     st.map.on('click', e => { if (!st.tgtPick) return; st.tgtPick = false; spotSet(st.loc, { tLat: e.latlng.lat, tLon: e.latlng.lng }); renderMap(); });
+    spotTargetControl(L0).addTo(st.map);
     if (window.ResizeObserver) new ResizeObserver(debounce(() => st.map && st.map.invalidateSize(), 120)).observe(el);
   }
   Object.entries(st.mapLayers).forEach(([k, l]) => { if (k === S.mapLayer) { if (!st.map.hasLayer(l)) l.addTo(st.map); } else if (st.map.hasLayer(l)) st.map.removeLayer(l); });
   el.classList.toggle('pick', !!st.tgtPick);
+  const tp = $('#tgtPick'); if (tp) { tp.classList.toggle('on', !!st.tgtPick); tp.textContent = st.tgtPick ? 'Click the map' : 'Move target'; }
   const g = st.mapGroup; g.clearLayers();
   const D = st.D, sp = spotGet(loc), c = D ? spotCalc(D, loc, sp) : null;
   renderSpotCtl(sp, c);
@@ -2250,6 +2310,10 @@ function renderSpot() {
   const lbl = (ll, html, anchor) => L0.marker(ll, { interactive: false, icon: L0.divIcon({ className: '', html: '<div class="spot-lbl">' + html + '</div>', iconAnchor: anchor || [-10, 10] }) }).addTo(g);
   if (hav(T[0], T[1], ctr[0], ctr[1]) > 30) L0.circleMarker(ctr, { radius: 5, color: '#fff', weight: 1.5, fillColor: '#5d636d', fillOpacity: 1 }).bindTooltip('Airport reference point', { direction: 'top' }).addTo(g);
   if (st.stnPos && hav(loc.lat, loc.lon, st.stnPos.lat, st.stnPos.lon) > 300) L0.circleMarker([st.stnPos.lat, st.stnPos.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#5d636d', fillOpacity: 1 }).bindTooltip('METAR ' + esc(st.stnPos.id), { direction: 'top' }).addTo(g);
+  for (let k = 1; k <= 6; k++) {
+    const r = k * 0.25 * MI; L0.circle(T, { radius: r, color: '#ffffff', weight: k % 2 ? 1 : 1.5, opacity: k % 2 ? .45 : .7, dashArray: k % 2 ? '3 5' : null, fill: false, interactive: false }).addTo(g);
+    L0.marker(dest(T[0], T[1], 0, r), { interactive: false, icon: L0.divIcon({ className: '', html: '<div class="ring-lbl">' + (k * 0.25).toString().replace(/^0/, '') + (k === 4 ? ' mi' : '') + '</div>', iconAnchor: [10, 7] }) }).addTo(g);
+  }
   let bounds = [T], sub = 'Landing target, jump run, exit point and freefall drift for the selected hour';
   if (c) {
     const a = dest(c.E[0], c.E[1], (c.H + 180) % 360, 1.0 * MI), b = dest(c.E[0], c.E[1], c.H, 0.6 * MI);
@@ -2272,7 +2336,7 @@ function renderSpot() {
     L0.circleMarker(c.E, { radius: 7, color: '#fff', weight: 2.5, fillColor: '#0aac23', fillOpacity: 1 }).addTo(g);
     lbl(c.E, 'Exit ' + kAft(S.exitFt) + ' · ' + alongTxt(c.along) + (Math.abs(c.across) >= 0.05 ? ', ' + acrossTxt(c.across) : ''));
     bounds = bounds.concat([c.E]);
-    sub = D.tz.dh(D.t[st.sel]) + ': jump run ' + String(c.H).padStart(3, '0') + '°' + (c.dr ? ', uppers ' + fW(c.dr.avgKn) + ' from ' + fDir(c.dr.avgFrom) + ', freefall drift ' + fD(c.driftM) + ' to ' + card16(c.dr.brgTo) : '') + ', opening ' + fD(c.canopyM) + ' from the target';
+    sub = D.tz.dh(D.t[st.sel]) + (c.dr ? ' · uppers ' + fW(c.dr.avgKn) + ' from ' + fDir(c.dr.avgFrom) + ' · drift ' + fD(c.driftM) + ' ' + card16(c.dr.brgTo) : '') + ' · opens ' + fD(c.canopyM) + ' from target';
   }
   const tm = L0.marker(T, { draggable: true, keyboard: true, title: 'Landing target (drag to move)', icon: L0.divIcon({ className: '', html: '<div class="tgt"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(g);
   tm.on('dragend', e => { const p = e.target.getLatLng(); spotSet(loc, { tLat: p.lat, tLon: p.lng }); renderMap(); });
@@ -2547,7 +2611,7 @@ function syncControls() {
   segInit('#sndTop', S.sndTop, v => { S.sndTop = +v; saveS(); renderSnd(); });
   ['#tMetar', '#tMetar2'].forEach(id => { $(id).onclick = () => { S.metarCmp = !S.metarCmp; saveS(); renderNow(); if (S.metarCmp && S.open.now === false) { S.open.now = true; saveS(); applyCollapsibles(); renderNow(); } }; });
   syncMetarToggles();
-  segInit('#gridStep', S.gridStep, v => { S.gridStep = +v; saveS(); renderGrid(); });
+  if ($('#gridStep')) segInit('#gridStep', S.gridStep, v => { S.gridStep = +v; saveS(); renderGrid(); });
   segInit('#mapLayer', S.mapLayer, v => { S.mapLayer = v; saveS(); renderMap(); });
   $('#hSlider').oninput = e => select(+e.target.value, false);
   $('#hPrev').onclick = () => select(st.sel - 1, false); $('#hNext').onclick = () => select(st.sel + 1, false);
@@ -2693,6 +2757,8 @@ function applyTheme() {
    Boot
    ============================================================ */
 function boot() {
+  if (/[?&]debug\b/.test(location.search)) window.AW = { st, S, at, drift, driftPath, nowIndex, deg };   // test hook, only with ?debug
+  if (!GRID_BETA) { const gp = $('#gridPanel'); if (gp) gp.remove(); }
   applyTheme();
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.theme === 'system') { applyTheme(); renderCmpChips(); if (st.D) renderAll(); if (st.cmp && !st.cmp.err) renderCmp(); } });
   syncControls(); initListeners(); initSearch();
