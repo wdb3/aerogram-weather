@@ -277,8 +277,8 @@ button,input,select{font:inherit;color:inherit}
 .prof-col{display:flex;flex-direction:column}
 .wt-wrap{flex:1;overflow-x:auto}
 .wt-wrap #wtbl{height:100%}
-.sum-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:16px 28px;align-items:start}
-@media(max-width:860px){.sum-grid{grid-template-columns:minmax(0,1fr)}}
+.hodo-wrap{flex:1;position:relative;min-height:300px}
+.hodo-wrap canvas{display:block}
 .fig{position:relative}
 .fig canvas{display:block;width:100%}
 .hourbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -304,7 +304,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <section class="panel" id="profPanel">
   <div class="panel-h">
-    <div><h2>Vertical profile</h2><div class="sub">Sounding and winds aloft for one hour. Heights are AGL unless marked MSL.</div></div>
+    <div><h2>Vertical profile</h2><div class="sub">Sounding, winds aloft and hodograph for one hour. Heights are AGL unless marked MSL.</div></div>
     <div class="tools hourbar">
       <button class="icon-btn" id="hPrev" aria-label="Previous hour"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <input type="range" id="hSlider" min="0" max="1" value="0" aria-label="Forecast hour">
@@ -325,11 +325,12 @@ button,input,select{font:inherit;color:inherit}
         <div class="fig"><canvas id="snd"></canvas></div>
       </div>
       <div class="prof-col">
-        <div class="sub2"><h3>Winds aloft</h3><span class="tiny faint" id="wtNote"></span></div>
-        <div class="wt-wrap"><table class="tbl wtbl" id="wtbl"></table></div>
+        <div class="sub2"><h3>Winds aloft</h3><div class="seg" id="wtView" role="group" aria-label="Winds aloft view"><button data-v="table">Table</button><button data-v="hodo">Hodograph</button></div></div>
+        <div class="wt-wrap" id="wtWrap"><table class="tbl wtbl" id="wtbl"></table></div>
+        <div class="hodo-wrap" id="hodoWrap" hidden><canvas id="hodo"></canvas></div>
       </div>
     </div>
-    <div class="tiny faint" style="margin-top:8px">Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
+    <div class="tiny faint" style="margin-top:8px"><span id="wtNote"></span> Sounding: red temperature · green dew point · grey dashed surface parcel · red lines dry adiabats · green dashed moist adiabats · blue dotted mixing ratio. Right panel: wind speed (blue line), direction (violet arrows point downwind) and shear per 1,000 ft (green low, lime moderate, amber strong, red severe).</div>
   </div>
 </section>
 
@@ -338,13 +339,7 @@ button,input,select{font:inherit;color:inherit}
     <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="sumBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Conditions summary</button></h2><div class="sub" id="sumSub">For the selected hour</div></div>
   </div>
   <div class="panel-c" id="sumBody">
-    <div class="panel-b sum-grid">
-      <div id="sumList"></div>
-      <div>
-        <div class="sub2"><h3>Hodograph</h3><span class="tiny faint">Rim: direction the wind comes from</span></div>
-        <div class="fig"><canvas id="hodo"></canvas></div>
-      </div>
-    </div>
+    <div class="panel-b"><div id="sumList"></div></div>
   </div>
 </section>
 
@@ -544,7 +539,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -583,6 +578,7 @@ const DEF = {
   cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
   cmpMbModels: ['NEMSGLOBAL', 'HRRR', 'GFS05', 'IFSHRES', 'ICON'],
   cmpChart: 'wind',   // comparison chart shown: 'wind', 'gust', 'exit', 'temp', 'cloud', 'prob'
+  wtView: 'table',    // vertical profile right column: 'table' or 'hodo'
   sfcShow: { temp: true, dew: true, wind: true, gust: true, precip: true, pres: true },  // surface chart series
   open: { sum: true, grid: false, cmp: true }   // collapsible sections: true = expanded
 };
@@ -1592,18 +1588,25 @@ function hideTip() { $('#tip').style.display = 'none'; }
    Vertical profile: sounding (Stüve / Skew-T), hodograph, winds table
    ============================================================ */
 function ensureOverlay(c) { let o = c.nextElementSibling; if (!o || !o.classList.contains('ov')) { o = document.createElement('canvas'); o.className = 'ov'; o.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none'; c.after(o); } return o; }
+const sideBySide = () => getComputedStyle($('.prof-grid')).gridTemplateColumns.split(' ').length > 1;
+function applyWtView() {
+  const hodo = S.wtView === 'hodo';
+  $('#wtWrap').hidden = hodo; $('#hodoWrap').hidden = !hodo;
+  $$('#wtView button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.wtView)));
+}
 function renderProfile() {
   const D = st.D; if (!D) return;
   const sl = $('#hSlider'); sl.max = D.N - 1; sl.value = st.sel;
   $('#hLabel').textContent = D.tz.full(D.t[st.sel]);
-  renderWT(); renderSnd(); renderHodo();
+  applyWtView(); renderWT(); renderSnd(); renderHodo();
 }
 function renderSnd() {
   const D = st.D, c = $('#snd'); if (!D) return;
   const W = c.parentElement.clientWidth || 600, narrow = W < 560;
   let H = clamp(Math.round(W * (narrow ? 1.18 : 0.72)), 400, 640);
   // side by side with the winds table: match its height (the table stretches if the diagram is taller)
-  const tb = $('#wtbl'); if (tb && tb.offsetParent && getComputedStyle($('.prof-grid')).gridTemplateColumns.split(' ').length > 1) { tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; if (th > H) H = Math.min(th, 960); }
+  const tb = $('#wtbl'), ww = $('#wtWrap');
+  if (tb && c.offsetParent && sideBySide()) { const hid = ww.hidden; ww.hidden = false; tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; ww.hidden = hid; if (th > H) H = Math.min(th, 960); }
   const x = sizeCanvas(c, W, H); const ov = ensureOverlay(c); sizeCanvas(ov, W, H);
   const P = D.prof[st.sel];
   $('#sndTitle').textContent = (S.sndMode === 'stuve' ? 'Stüve diagram' : 'Skew-T log-P') + ' · ' + D.tz.dh(D.t[st.sel]);
@@ -1720,8 +1723,8 @@ function sndHover(e) {
   x.fillStyle = CV['--text']; x.textAlign = 'left'; x.textBaseline = 'top'; lines.forEach((l, j) => { x.font = FONT(j ? 500 : 700, 11); x.fillText(l, bxx + 8, byy + 7 + j * 15); });
 }
 function renderHodo() {
-  const D = st.D, c = $('#hodo'); if (!D) return;
-  const W = c.parentElement.clientWidth || 320, H = Math.min(W, 330); const x = sizeCanvas(c, W, H); x.clearRect(0, 0, W, H);
+  const D = st.D, c = $('#hodo'); if (!D || $('#hodoWrap').hidden) return;
+  const W = c.parentElement.clientWidth || 320, H = sideBySide() && st.snd ? st.snd.H : Math.min(W, 380); const x = sizeCanvas(c, W, H); x.clearRect(0, 0, W, H);
   const P = D.prof[st.sel]; const pts = [];
   const hStep = metric() ? 100 / 0.3048 : 250, lblEvery = metric() ? 600 / 0.3048 : 2000;
   for (let k = 0, ft = 0; ft <= S.tableTopFt + 1; k++, ft = k * hStep) { const q = at(P, D.elev + Math.max(ft, 8) * 0.3048); if (q && ok(q.u)) pts.push({ ft, lbl: k % Math.round(lblEvery / hStep) === 0, u: q.u, v: q.v, ws: q.ws }); }
@@ -1822,7 +1825,7 @@ function renderWT() {
       '<td class="cl">' + (cc != null ? (cc >= 1 ? '<span class="cb" style="width:' + Math.max(2, cc * 0.3) + 'px"></span>' : '') + cc + '%' : '-') + '</td></tr>';
   });
   $('#wtbl').innerHTML = h + '</tbody>';
-  $('#wtNote').textContent = U.wU() + ' · shaded rows = freefall · blue rule = freezing level';
+  $('#wtNote').textContent = S.wtView === 'hodo' ? 'Hodograph: wind vector by height in ' + U.wU() + '; the rim shows the direction the wind comes from.' : 'Winds aloft: ' + U.wU() + ', shaded rows = freefall, blue rule = freezing level.';
 }
 function renderGrid() {
   const D = st.D, el = $('#gridWrap'); if (!D) { el.innerHTML = '<div class="skel" style="height:300px"></div>'; return; }
@@ -2206,6 +2209,7 @@ function syncControls() {
   $('#airTop').onchange = e => { S.airTopFt = +e.target.value; saveS(); if (st.D) { buildGrid(st.D); renderMG(); } };
   segInit('#sndMode', S.sndMode, v => { S.sndMode = v; saveS(); renderSnd(); });
   segInit('#sndTop', S.sndTop, v => { S.sndTop = +v; saveS(); renderSnd(); });
+  segInit('#wtView', S.wtView, v => { S.wtView = v; saveS(); if (st.D) renderProfile(); });
   segInit('#gridStep', S.gridStep, v => { S.gridStep = +v; saveS(); renderGrid(); });
   segInit('#mapLayer', S.mapLayer, v => { S.mapLayer = v; saveS(); renderMap(); });
   $('#hSlider').oninput = e => select(+e.target.value, false);
@@ -2221,7 +2225,7 @@ function applyCollapsibles() {
 function onExpand(k) {
   if (k === 'cmp') { renderCmp(); return; }
   if (!st.D) return;
-  if (k === 'sum') { renderSummary(); renderHodo(); } else if (k === 'grid') renderGrid();
+  if (k === 'sum') renderSummary(); else if (k === 'grid') renderGrid();
 }
 function initCollapsibles() {
   $$('.panel.collapsible').forEach(p => $('.panel-h', p).addEventListener('click', e => {
