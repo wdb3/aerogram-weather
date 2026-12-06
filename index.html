@@ -6,7 +6,7 @@
 <title>Aerogram Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&family=Saira+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&family=Roboto+Condensed:wght@600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /*
@@ -51,7 +51,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);f
 .num,.tbl td,.tbl th,.val{font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 h2{font-size:16px;line-height:1.3}
-.panel-h h2{font:700 21px/1.05 'Saira Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.035em;text-transform:uppercase}
+.panel-h h2{font:700 22px/1.05 'Roboto Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.01em;text-transform:uppercase}
 h3{font-size:13px;line-height:1.3}
 a{color:var(--accent-ink)}
 button,input,select{font:inherit;color:inherit}
@@ -187,7 +187,11 @@ button,input,select{font:inherit;color:inherit}
   .stick.stuck .place,.stick.stuck .facts{display:none}
   .stick.stuck .ltime{display:inline;font-size:12px;color:var(--muted);font-weight:500;margin-left:10px;letter-spacing:0}
   .stick.stuck .tl .tl-x,.stick.stuck .tl .tl-lo2{display:none}
-  .stick.stuck .tl-d{padding:4px 8px 7px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:5px}
+  .stick.stuck .tl-d{padding:4px 0 6px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:0;row-gap:5px}
+  .stick.stuck .tl-d>*{margin:0 0 0 8px}
+  .stick.stuck .tl-d>.tl-j{margin:0}
+  .stick.stuck .tl-g{padding-top:4px;padding-bottom:2px}
+  .stick.stuck .tl-g .gu{display:none}
   .stick.stuck .tl-j{flex-basis:100%}
   .stick.stuck .tl-d+.tl-d::before{top:6px;bottom:6px}
   .stick.stuck .tl-top{gap:8px}
@@ -201,14 +205,20 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <style>
 .tl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
-.tl-d{position:relative;text-align:left;border:0;background:transparent;color:inherit;padding:8px 10px 10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border-radius:var(--r-sm);transition:background .15s}
+.tl-d{position:relative;text-align:left;border:0;background:transparent;color:inherit;padding:8px 0 10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border-radius:var(--r-sm) var(--r-sm) 0 0;transition:background .15s;overflow:hidden;min-width:0}
+.tl-d>*{margin:0 10px}
+.tl-d>.tl-j{margin:2px 0 0}
+.tl.aligned{grid-auto-flow:row;overflow:visible}
+.tl-g{display:flex;flex-direction:column;justify-content:space-between;padding:10px 8px 8px 0;font-size:10.5px;font-weight:600;color:var(--muted);text-align:right;white-space:nowrap}
+.tl-g.r{text-align:left;padding:10px 0 8px 8px;color:var(--faint);font-weight:500}
+.tl-g .gu{line-height:1.5}
 .tl-d+.tl-d::before{content:"";position:absolute;left:0;top:10px;bottom:16px;width:1px;background:var(--border)}
 .tl-d:hover{background:color-mix(in srgb,var(--surface) 55%,transparent)}
 .tl-d.sel{background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .tl-d.sel .tl-dn{color:var(--accent-ink)}
 .tl-d.sel::before,.tl-d.sel+.tl-d::before{display:none}
 .tl-d:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
-.tl-dn{font:700 14px/1 'Saira Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tl-dn{font:700 14px/1 'Roboto Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .tl-dn.today{color:var(--text)}
 .tl-top{display:flex;align-items:center;gap:10px}
 .tl-ic{width:26px;height:26px;flex:none;stroke:var(--text);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -217,7 +227,7 @@ button,input,select{font:inherit;color:inherit}
 .tl-x{display:flex;gap:10px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tl-x span{display:inline-flex;align-items:center;gap:3px}
 .tl-x svg{width:12px;height:12px;stroke:var(--faint);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tl-j{display:flex;gap:1px;height:5px;margin-top:2px;position:relative}
+.tl-j{display:flex;gap:1px;height:5px;position:relative}
 .tl-j i{flex:1;border-radius:1px;background:var(--surface-3)}
 .tl-j b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
 .tl-sk{height:78px;margin:8px}
@@ -607,7 +617,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
 const DEF = {
   units: {
@@ -1352,11 +1362,16 @@ const GLYPH = {
 const glyphFor = c => !ok(c) ? 'cloud' : c === 0 ? 'sun' : c <= 2 ? 'part' : c === 3 ? 'cloud' : (c === 45 || c === 48) ? 'fog' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : c >= 51 ? 'rain' : 'cloud';
 const ICON_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s-6 6.6-6 10.8a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5Z"/></svg>';
 const ICON_WIND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h10.5a3 3 0 1 0-3-3M3 12.5h15a3 3 0 1 1-3 3M3 16.5h6"/></svg>';
+// The daily timeline lines up with the Aerogram's day columns when the Aerogram fits without scrolling
+// and the timeline can stick (same rule as the CSS); the Aerogram then drops its own jump strip.
+function tlAligned(D) { return !!D && matchMedia('(min-width: 701px) and (min-height: 641px)').matches && MG.L + MG.R + D.N * 4.2 <= ($('#mgWrap').clientWidth || 0); }
 function renderDays() {
   const D = st.D, el = $('#dayStrip');
   if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="tl-d"><div class="skel tl-sk"></div></div>').join(''); return; }
-  const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600;
-  el.innerHTML = D.days.map((d, k) => {
+  const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600, al = tlAligned(D);
+  el.classList.toggle('aligned', al);
+  el.style.gridTemplateColumns = al ? (MG.L + 1) + 'px ' + D.days.map(d => 'minmax(0,' + (d.i1 - d.i0) + 'fr)').join(' ') + ' ' + (MG.R + 1) + 'px' : '';
+  el.innerHTML = (al ? '<div class="tl-g" aria-hidden="true"><span class="gu">Daily</span><span>Jump</span></div>' : '') + D.days.map((d, k) => {
     const sel = st.sel >= d.i0 && st.sel < d.i1, today = now >= d.t && now < d.t + 86400;
     let g = 0, w = 0, b = 0, cells = '';
     for (let i = d.i0; i < d.i1; i++) { const r = D.der[i].rate.lvl; if (r === 'good') g++; else if (r === 'warn') w++; else if (r === 'bad') b++; cells += '<i' + (r === 'night' ? '' : ' style="background:' + RATE[r].c + '"') + '></i>'; }
@@ -1367,7 +1382,7 @@ function renderDays() {
       '<span class="tl-top"><svg class="tl-ic" viewBox="0 0 24 24" aria-hidden="true">' + GLYPH[glyphFor(d.wc)] + '</svg><span><span class="tl-hi">' + fT(d.tmax, false) + '</span><span class="tl-lo">' + fT(d.tmin, false) + '</span></span></span>' +
       '<span class="tl-x"><span title="Precipitation chance">' + ICON_DROP + (ok(d.pmax) ? Math.round(d.pmax) + '%' : fPr(d.psum)) + '</span><span title="Max gust">' + ICON_WIND + fW(d.gmax) + '</span></span>' +
       '<span class="tl-j" aria-hidden="true">' + cells + mk + '</span></button>';
-  }).join('');
+  }).join('') + (al ? '<div class="tl-g r" aria-hidden="true"><span class="gu">' + U.tU() + '<br>' + esc(U.wU()) + ' gust</span><span></span></div>' : '');
   $$('.tl-d', el).forEach(b => b.onclick = () => { const d = D.days[+b.dataset.k]; let best = d.i0; for (let i = d.i0; i < d.i1; i++) if (D.lh[i] === 12) best = i; select(best, false); });
 }
 
@@ -1377,7 +1392,7 @@ function renderDays() {
 const MG = { L: 62, R: 72 };
 function mgLayout(D, W) {
   const panels = [
-    { id: 'hdr', h: 36 }, { id: 'jump', h: 18 },
+    { id: 'hdr', h: 36 }, { id: 'jump', h: tlAligned(D) ? 0 : 11 },
     { id: 'air', h: 340, title: 'Aloft' },
     { id: 'sfc', h: 238, title: 'Surface' }
   ];
@@ -1412,8 +1427,10 @@ function renderMG() {
   for (let i = 0; i < N; i++) { const h = D.lh[i]; if (h % tickH === 0 && h !== 0) x.fillText(D.tz.hShort(D.t[i]), X0(i), 28); }
   // jump strip
   const pj = P.jump;
-  for (let i = 0; i < N; i++) { const r = D.der[i].rate.lvl; if (r === 'night') continue; x.fillStyle = RATE[r].c.startsWith('var') ? CV[RATE[r].c.slice(4, -1)] : RATE[r].c; x.globalAlpha = .9; x.fillRect(X0(i) + (cw > 3 ? .5 : 0), pj.top + 3, Math.max(1, cw - (cw > 3 ? 1 : 0)), pj.h - 6); }
-  x.globalAlpha = 1; leftLabel(x, 'Jump', (pj.top + pj.bot) / 2);
+  if (pj.h > 0) {
+    for (let i = 0; i < N; i++) { const r = D.der[i].rate.lvl; x.fillStyle = r === 'night' ? CV['--surface-3'] : RATE[r].c.startsWith('var') ? CV[RATE[r].c.slice(4, -1)] : RATE[r].c; x.fillRect(X0(i) + (cw > 3 ? .5 : 0), pj.top + 3, Math.max(1, cw - (cw > 3 ? 1 : 0)), 5); }
+    leftLabel(x, 'Jump', pj.top + 5.5);
+  }
   // panels
   panelAir(x, D, lay, X, X0); panelSfc(x, D, lay, X, X0);
   // now line
@@ -2480,7 +2497,7 @@ function boot() {
   const last = store.get('jw.loc', null);
   st.loc = last && ok(last.lat) ? (PRESETS.find(p => p.id === last.id) || last) : (PRESETS.find(p => p.id === DEFAULT_LOCATION) || PRESETS[0]);
   let lastW = 0;
-  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
+  const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; if (st.D) { renderDays(); renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
   ro.observe(document.body);
   loadAll();
   // keep "now" fresh; reload data every 30 minutes while open
