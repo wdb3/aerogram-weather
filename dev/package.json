@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "Offline test assets for dev/test (Leaflet and the web fonts, served locally in place of the CDNs)",
+  "devDependencies": {
+    "leaflet": "1.9.4",
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/oswald": "^5.0.0",
+    "@fontsource/saira": "^5.0.0",
+    "@fontsource/roboto-condensed": "^5.0.0",
+    "@fontsource/saira-condensed": "^5.0.0",
+    "@fontsource/poppins": "^5.0.0"
+  }
+}
