@@ -59,6 +59,7 @@ h3{font-size:16px}
 .metar-top b{font-size:16px}
 .sheet h2{font-size:22px}.sheet h3{font-size:15px}
 h3{font-size:13px;line-height:1.3}
+#profPanel .sub2 h3{font-size:15px;letter-spacing:0}   /* matches the Aerogram canvas titles (600 15px Oswald) */
 a{color:var(--accent-ink)}
 button,input,select{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -398,7 +399,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="fig"><canvas id="snd"></canvas></div>
       </div>
       <div class="prof-col">
-        <div class="sub2"><h3>Winds aloft</h3><span class="tiny faint" id="wtNote"></span></div>
+        <div class="sub2"><h3>Winds Aloft</h3><span class="tiny faint" id="wtNote"></span></div>
         <div class="wt-wrap" id="wtWrap"><table class="tbl wtbl" id="wtbl"></table></div>
       </div>
     </div>
@@ -686,7 +687,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.21';
+const APP_VERSION = '3.22';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
@@ -1901,7 +1902,7 @@ function renderSnd() {
   if (tb && ww && c.offsetParent && sideBySide()) { tb.style.height = 'auto'; const th = tb.offsetHeight; tb.style.height = ''; if (th > H) H = Math.min(th, 960); }
   const x = sizeCanvas(c, W, H); const ov = ensureOverlay(c); sizeCanvas(ov, W, H);
   const P = D.prof[st.sel];
-  $('#sndTitle').textContent = (S.sndMode === 'stuve' ? 'Stüve diagram' : 'Skew-T log-P') + ' · ' + D.tz.dh(D.t[st.sel]);
+  $('#sndTitle').textContent = (S.sndMode === 'stuve' ? 'Stüve Diagram' : 'Skew-T Log-P') + ' · ' + D.tz.dh(D.t[st.sel]);
   x.clearRect(0, 0, W, H);
   if (!P || P.length < 3) { x.font = FONT(500, 13); x.fillStyle = CV['--muted']; x.textAlign = 'center'; x.fillText('No upper-air data for this model and hour.', W / 2, H / 2); st.snd = null; renderSummary(); return; }
   const sfc = P[0]; const ps = ok(sfc.p) ? sfc.p : P[1].p;
