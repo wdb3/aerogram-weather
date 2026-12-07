@@ -393,7 +393,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="sub2"><h3 id="sndTitle">Sounding</h3>
           <div style="display:flex;gap:8px;align-items:center">
             <div class="seg" id="sndMode" role="group" aria-label="Diagram type"><button data-v="stuve">Stüve</button><button data-v="skewt">Skew-T</button></div>
-            <div class="seg" id="sndTop" role="group" aria-label="Diagram top"><button data-v="550">550</button><button data-v="500">500</button><button data-v="300">300 hPa</button></div>
+            <div class="seg" id="sndTop" role="group" aria-label="Diagram top"><button data-v="500">500</button><button data-v="300">300 hPa</button></div>
           </div>
         </div>
         <div class="fig"><canvas id="snd"></canvas></div>
@@ -687,7 +687,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.22';
+const APP_VERSION = '3.23';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
@@ -968,14 +968,28 @@ function nwsToMetar(id, p) {
   return { raw: tk.join(' '), time: t, decoded: true };
 }
 // CheckWX (optional key): complete raw METAR and TAF text. Key goes as a query parameter so the request
-// stays a simple GET (no preflight). Cached 15 minutes as CheckWX asks.
-async function cwxRaw(kind, ids) {
+// stays a simple GET (no preflight). The free plan allows 200 calls a day, so calls are rationed:
+// - never while the page is hidden, never twice within 10 minutes for the same request
+// - the METAR is fetched only when NWS (free) shows a report newer than the cached one
+// - TAF comes from NWS first; CheckWX only when NWS has none
+// - a per-browser daily counter (UTC day) stops at CWX_CAP and the app falls back to NWS
+const CWX_CAP = 180, CWX_MIN = 10 * 60 * 1000;
+function cwxCount(add) {
+  const d = new Date().toISOString().slice(0, 10); let c = store.get('jw.cwxCount', null);
+  if (!c || c.d !== d) c = { d, n: 0 };
+  if (add) { c.n += add; store.set('jw.cwxCount', c); }
+  return c.n;
+}
+async function cwxRaw(kind, ids, cacheOk) {
   if (!S.cwxKey) return null;
-  const ck = 'jw.cwx.' + kind + '.' + ids.join(','), c = store.get(ck, null);
-  if (c && c.ts && Date.now() - c.ts < 15 * 60 * 1000) return c.data;
+  const ck = 'jw.cwx.' + kind + '.' + ids.join(','), c = store.get(ck, null), age = c && c.ts ? Date.now() - c.ts : Infinity;
+  if (c && (age < CWX_MIN || document.hidden || (cacheOk && cacheOk(c)))) return c.data;
+  if (document.hidden) return null;
+  if (cwxCount(0) >= CWX_CAP) { if (c) return c.data; const e = new Error('daily call limit reached in this browser'); e.limit = true; throw e; }
+  cwxCount(1);
   const j = await getJSON('https://api.checkwx.com/v2/' + kind + '/' + ids.join(',') + '?x-api-key=' + encodeURIComponent(S.cwxKey), 8000);
   const data = j && Array.isArray(j.data) ? j.data.filter(x => typeof x === 'string' && x.trim()) : null;
-  if (data) store.set(ck, { ts: Date.now(), data });
+  if (data) store.set(ck, { ts: Date.now(), data, obs: kind === 'metar' && data[0] ? metarTime(data[0]) || 0 : 0 });
   return data;
 }
 // Time of a METAR from its DDHHMMZ group, relative to now
@@ -988,11 +1002,17 @@ function metarTime(raw) {
 const mPre = r => { r = (r || '').trim(); return !r || /^(METAR|SPECI)\s/.test(r) ? r : 'METAR ' + r; };   // one display form for every source
 async function loadMetar(id) {
   const why = []; let nws = null, cwx = null;
-  try { const d = await cwxRaw('metar', [id]); if (d && d.length) cwx = { raw: mPre(d[0]), time: metarTime(d[0]) }; }
-  catch (e) { why.push('CheckWX: ' + (e.name === 'TypeError' ? 'blocked by the browser' : e.status === 401 || e.status === 403 ? 'key not accepted' : e.message)); }
   try { nws = await getJSON('https://api.weather.gov/stations/' + id + '/observations?limit=12', 10000); }
   catch (e) { why.push('NWS: ' + (e.status === 404 ? 'station not found' : e.message || 'request failed')); }
   const feats = (nws && nws.features) || [];
+  // newest NWS report time decides whether the cached CheckWX report is still the latest
+  const nwsT = feats.reduce((m, f) => Math.max(m, Date.parse(f.properties.timestamp) / 1000 || 0), 0);
+  const cacheOk = c => nwsT ? (c.obs || 0) >= nwsT - 300 : Date.now() < Math.max(c.ts + 15 * 60 * 1000, (c.obs || 0) * 1000 + 62 * 60 * 1000);
+  // stations where NWS already carries the raw text (most of them) never need CheckWX
+  const newest = feats.slice().sort((a, b) => Date.parse(b.properties.timestamp) - Date.parse(a.properties.timestamp))[0];
+  const nwsRaw = !!(newest && (newest.properties.rawMessage || '').trim());
+  try { const d = nwsRaw ? null : await cwxRaw('metar', [id], cacheOk); if (d && d.length) cwx = { raw: mPre(d[0]), time: metarTime(d[0]) }; }
+  catch (e) { why.push('CheckWX: ' + (e.name === 'TypeError' ? 'blocked by the browser' : e.status === 401 || e.status === 403 ? 'key not accepted' : e.message)); }
   const raw = feats.map(f => ({ raw: mPre(f.properties.rawMessage), time: Date.parse(f.properties.timestamp) / 1000 })).filter(o => o.raw).sort((a, b) => b.time - a.time);
   if (cwx) { // newest report from CheckWX, history from NWS where it has raw text (or rebuilt lines)
     const hist = (raw.length ? raw : feats.map(f => nwsToMetar(id, f.properties)).filter(Boolean).map(o => Object.assign(o, { raw: mPre(o.raw) }))).filter(o => !ok(cwx.time) || Math.abs(o.time - cwx.time) > 300);
@@ -1012,7 +1032,6 @@ async function loadMetar(id) {
 }
 async function loadTaf(ids) {
   ids = ids.filter(Boolean);
-  try { const d = await cwxRaw('taf', ids); if (d && d.length) { for (const id of ids) { const r = d.find(x => new RegExp('(^|\\s)' + id + '\\s').test(x)); if (r) return { src: 'CheckWX', id, raw: r.replace(/^TAF\s+/, '').trim() }; } } } catch (e) { /* fall back to NWS */ }
   for (const id of ids) {
     if (!/^K[A-Z0-9]{3}$/.test(id)) continue;
     try {
@@ -1023,6 +1042,8 @@ async function loadTaf(ids) {
       if (m) return { src: 'NWS', id, raw: m[0].replace(/\s+/g, ' ').trim() };
     } catch (e) { /* next */ }
   }
+  // CheckWX only when NWS has no TAF (outside the US, or NWS down); a fetched TAF is reused for an hour
+  try { const d = await cwxRaw('taf', ids, c => Date.now() - c.ts < 60 * 60 * 1000); if (d && d.length) { for (const id of ids) { const r = d.find(x => new RegExp('(^|\\s)' + id + '\\s').test(x)); if (r) return { src: 'CheckWX', id, raw: r.replace(/^TAF\s+/, '').trim() }; } } } catch (e) { /* AWC next */ }
   try {
     const j = await getJSON('https://aviationweather.gov/api/data/taf?ids=' + ids.join(',') + '&format=json', 8000);
     if (Array.isArray(j)) { for (const id of ids) { const o = j.find(x => x.icaoId === id); if (o && o.rawTAF) return { src: 'NOAA AWC', id, raw: o.rawTAF, name: o.name }; } }
@@ -1473,7 +1494,7 @@ function renderNow() {
   const wxm = wxText(ok(c.weather_code) ? c.weather_code : s.weather_code[i]);
   cards.push('<div class="card"><div class="k">Precipitation</div><div class="v">' + (ok(pmax) ? Math.round(pmax) + '<small>% next 3 h</small>' : fPr(psum, false) + '<small>' + U.prU() + ' next 3 h</small>') + '</div><div class="rows">' +
     row('Next 3 h', hPr(psum)) + row('Freezing', ok(d.fz) ? (d.fz < 30 ? 'Surface' : hAm(d.fz)) : '-') + row('Weather', esc(wxm || '-')) + row('CAPE', ok(s.cape[i]) ? Math.round(s.cape[i]) + ' J/kg' : '-') + '</div>' +
-    obs(M ? [['Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')]] : []) + '</div>');
+    obs(M ? [['Weather', esc(M.wx.length ? wxDecode(M.wx) : 'No precip, fog or haze')]] : []) + '</div>');
   // pressure and density (model altimeter; METAR altimeter and density altitude in the comparison block)
   const inHg = S.units.pres === 'inHg';
   cards.push('<div class="card"><div class="k">Altimeter and density</div><div class="v">' + fP(d.alt, false) + '<small>' + U.pU() + '</small></div>' + v2(U2.p(d.alt)) + '<div class="rows">' +
@@ -2172,10 +2193,10 @@ function renderObs() {
     h += '<div class="mwrap"><div class="mchart">' + metarSky(M, sky) + '</div><dl class="mlist">' +
       cell('Wind', (M.vrb ? 'VRB' : fDir(M.wd)) + ' ' + fW(M.ws) + (ok(M.wg) ? ' G' + fW(M.wg, false) : ''), U2.w(M.ws)) +
       cell('Visibility', ok(M.vis) ? (M.vis > 6 ? '10+ mi' : fVis(M.vis * 1609.344)) : '-') +
-      cell('Ceiling', isFinite(M.ceil) ? fAft(M.ceil) : 'None', isFinite(M.ceil) ? U2.aFt(M.ceil) : '') +
+      cell('Ceiling', isFinite(M.ceil) ? fAft(M.ceil) : M.clear ? 'None, sky clear' : 'None', isFinite(M.ceil) ? U2.aFt(M.ceil) : '') +
       cell('Temp / dew', fT(M.t) + ' / ' + fT(M.td), U2.t(M.t) + ' / ' + U2.t(M.td)) +
       cell('Altimeter', ok(M.altIn) ? fP(M.altIn / 0.02953) : '-', ok(M.altIn) ? U2.p(M.altIn / 0.02953) : '') +
-      cell('Weather', esc(M.wx.length ? wxDecode(M.wx) : 'None reported')) + '</dl></div>';
+      cell('Weather', esc(M.wx.length ? wxDecode(M.wx) : 'No precip, fog or haze')) + '</dl></div>';
     h += '<div class="raw">' + esc(o.raw) + '</div>';
     if (st.metar.decoded) h += '<div class="tiny faint" style="margin-top:6px">NWS does not publish the raw METAR text for this station, so this line is rebuilt from the NWS decoded observation. Remarks are not included.</div>';
     if (st.metar.list.length > 1) {
@@ -2676,6 +2697,7 @@ function syncControls() {
   fillAirTop();
   $('#airTop').onchange = e => { S.airTopFt = +e.target.value; saveS(); if (st.D) { buildGrid(st.D); renderMG(); } };
   segInit('#sndMode', S.sndMode, v => { S.sndMode = v; saveS(); renderSnd(); });
+  if (S.sndTop !== 500 && S.sndTop !== 300) { S.sndTop = 500; saveS(); }   // 550 hPa option retired
   segInit('#sndTop', S.sndTop, v => { S.sndTop = +v; saveS(); renderSnd(); });
   ['#tMetar', '#tMetar2'].forEach(id => { $(id).onclick = () => { S.metarCmp = !S.metarCmp; saveS(); renderNow(); if (S.metarCmp && S.open.now === false) { S.open.now = true; saveS(); applyCollapsibles(); renderNow(); } }; });
   syncMetarToggles();
@@ -2790,7 +2812,7 @@ function renderSettings() {
     row('Meteoblue API key', '<input class="input" type="password" data-k="mbKey" value="' + esc(S.mbKey) + '" autocomplete="off" spellcheck="false">', 'Stored only in this browser, never in the site code. Enter it once on each device.') +
     row('Load Meteoblue data', sel('mbUse', [['1', 'On'], ['0', 'Off']], S.mbUse ? '1' : '0'), esc('Used by the Meteoblue mLM model choice and the Meteoblue lines in Model comparison. Fetched at most every 4 hours per dropzone, and only while this page is open and visible. ' + mbStatus())) +
     (S.mbKey ? row('', '<button class="btn sm" id="mbNow">Update Meteoblue now</button>', 'Uses one call now. The 4-hour schedule continues from this update.') : '') +
-    row('CheckWX API key', '<input class="input" type="password" data-k="cwxKey" value="' + esc(S.cwxKey) + '" autocomplete="off" spellcheck="false">', 'Optional. Gives complete raw METAR and TAF text (free key from checkwxapi.com, 3,000 calls a day). Stored only in this browser.') +
+    row('CheckWX API key', '<input class="input" type="password" data-k="cwxKey" value="' + esc(S.cwxKey) + '" autocomplete="off" spellcheck="false">', 'Optional. Gives complete raw METAR text. Called only when NWS shows a new report and the page is open, and stops at ' + CWX_CAP + ' calls a day (free plan allows 200). Calls today in this browser: ' + cwxCount(0) + '. Stored only in this browser.') +
     '<h3>Saved locations</h3><div class="saved">' + (savedL.length ? savedL.map((p, k) => '<div><span>' + esc(p.name) + '</span><button class="btn sm ghost" data-del="' + k + '">Remove</button></div>').join('') : '<span class="small muted">None yet. Search for a place, then use Save location.</span>') + '</div>' +
     '<div style="margin-top:24px;display:flex;gap:8px"><button class="btn" id="resetS">Reset to defaults</button><button class="btn primary" id="doneS">Done</button></div>';
   const b = $('#setBody'); b.innerHTML = h;
