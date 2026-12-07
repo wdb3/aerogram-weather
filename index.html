@@ -6,7 +6,7 @@
 <title>Aerogram Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&family=Roboto+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Saira:ital,wght@1,800;1,900&family=Oswald:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /*
@@ -14,7 +14,7 @@
   IDEA: a pilot's briefing board: one shared time axis, everything lines up under it.
   PICTURE: the combined meteogram and airgram, then the vertical profile for the chosen hour.
   COLOUR and TYPE: white or near-black ground, hairline borders, one blue accent; Inter with tabular figures.
-  LAYOUT: sticky toolbar, now cards, day strip, meteogram (aloft over surface), profile row, conditions summary, aloft grid, METAR/TAF and map, model comparison.
+  LAYOUT: sticky toolbar with location and daily timeline, current conditions, Aerogram (aloft over surface), vertical profile, METAR/TAF and spot map, model comparison, conditions summary.
 */
 :root{
   color-scheme: light;
@@ -51,12 +51,12 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);f
 .num,.tbl td,.tbl th,.val{font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 h2{font-size:16px;line-height:1.3}
-.panel-h h2{font:700 22px/1.05 'Roboto Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.01em;text-transform:uppercase}
+.panel-h h2{font:600 22px/1.1 'Oswald','Arial Narrow','Inter',sans-serif;letter-spacing:.02em;text-transform:uppercase}
 /* every other title uses the same condensed face, in normal case */
-h3,.sub2 h3,.now .k,.metar-top b,.sheet h2,.sheet h3,.loc .lname,#locName{font-family:'Roboto Condensed','Arial Narrow','Inter',sans-serif;font-weight:700;letter-spacing:.005em}
-h3{font-size:15px}
-.now .k{font-size:14px;color:var(--text)}
-.metar-top b{font-size:15px}
+h3,.sub2 h3,.now .k,.metar-top b,.sheet h2,.sheet h3,.loc .lname,#locName{font-family:'Oswald','Arial Narrow','Inter',sans-serif;font-weight:600;letter-spacing:.01em}
+h3{font-size:16px}
+.now .k{font-size:15px;color:var(--text)}
+.metar-top b{font-size:16px}
 .sheet h2{font-size:22px}.sheet h3{font-size:15px}
 h3{font-size:13px;line-height:1.3}
 a{color:var(--accent-ink)}
@@ -89,9 +89,11 @@ button,input,select{font:inherit;color:inherit}
 .badge .dot{width:7px;height:7px;border-radius:50%}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);margin-top:16px}
-.panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.panel-h .sub{color:var(--muted);font-size:12px}
-.panel-h .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel-h{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.panel-h>div:first-child{flex:1 1 auto;min-width:0}
+.panel-h .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-h .tools{margin-left:auto;display:flex;flex-wrap:nowrap;gap:8px;align-items:center;flex:none}
+@media(max-width:860px){.panel-h{flex-wrap:wrap}.panel-h .tools{flex-wrap:wrap}.panel-h .sub{white-space:normal}}
 .panel-b{padding:16px}
 .muted{color:var(--muted)}.faint{color:var(--faint)}
 .small{font-size:12px}.tiny{font-size:11px}
@@ -120,7 +122,7 @@ button,input,select{font:inherit;color:inherit}
 .ph-tog .chev{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;flex:none}
 .panel.closed .ph-tog .chev{transform:rotate(-90deg)}
 .panel.closed>.panel-h{border-bottom:0}
-.panel.closed>.panel-c,.panel.closed>.panel-h .tools{display:none}
+.panel.closed>.panel-c,.panel.closed>.panel-h .tools{display:none!important}
 .lchip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);font-size:12px;font-weight:500;color:var(--text);cursor:pointer;transition:background .15s,opacity .15s}
 .lchip:hover{background:var(--surface-2)}
 .lchip:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
@@ -224,7 +226,7 @@ button,input,select{font:inherit;color:inherit}
 .tl-d.sel .tl-dn{color:var(--accent-ink)}
 .tl-d.sel::before,.tl-d.sel+.tl-d::before{display:none}
 .tl-d:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
-.tl-dn{font:700 14px/1 'Roboto Condensed','Arial Narrow','Inter',sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.tl-dn{font:600 15px/1 'Oswald','Arial Narrow','Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .tl-dn.today{color:var(--text)}
 .tl-top{display:flex;align-items:center;gap:10px}
 .tl-ic{width:26px;height:26px;flex:none;stroke:var(--text);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -327,7 +329,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <section class="panel" id="mgPanel">
   <div class="panel-h">
-    <div><h2>Aerogram</h2><div class="sub">One time axis: jump strip, conditions aloft, then surface temperature, wind, precipitation and pressure. Click any hour to load its profile.</div></div>
+    <div><h2>Aerogram</h2><div class="sub">Sky and surface forecast on one timeline. Click an hour to load it below.</div></div>
     <div class="tools">
       <span class="tiny faint">Aloft fill</span>
       <div class="seg" id="fillSeg" role="group" aria-label="Airgram fill">
@@ -404,14 +406,7 @@ button,input,select{font:inherit;color:inherit}
   </div></div>
 </section>
 
-<section class="panel collapsible" id="sumPanel" data-c="sum">
-  <div class="panel-h">
-    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="sumBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Conditions summary</button></h2><div class="sub" id="sumSub">For the selected hour</div></div>
-  </div>
-  <div class="panel-c" id="sumBody">
-    <div class="panel-b"><div id="sumList"></div></div>
-  </div>
-</section>
+
 
 <style>
 .wg{border-collapse:separate;border-spacing:2px;font-size:12px}
@@ -446,7 +441,8 @@ button,input,select{font:inherit;color:inherit}
 .taf-tl{position:relative;height:42px;margin:12px 0 6px;border-radius:6px;overflow:hidden;background:var(--surface-2)}
 .taf-tl .seg2{position:absolute;top:0;height:24px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;border-right:2px solid var(--surface)}
 .taf-tl .ov2{position:absolute;top:27px;height:12px;border-radius:3px;opacity:.85;font-size:9.5px;color:#fff;font-weight:700;padding-left:4px;line-height:12px;overflow:hidden;white-space:nowrap}
-.stn{display:flex;gap:6px;align-items:center}
+.stn{display:flex;gap:5px;align-items:center}
+.stn .input{width:62px;height:32px;padding:0 8px;font-size:13px;text-transform:uppercase}
 .mwrap{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start;margin-bottom:10px}
 .mwrap .sky{margin:0}
 .mlist{margin:0;font-size:12.5px}
@@ -496,7 +492,7 @@ button,input,select{font:inherit;color:inherit}
 .mctl[open]>summary{margin-bottom:6px}
 .mctl .mrow+.mrow{margin-top:6px}
 .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.mrow .ml,.mctl .ml{font-family:'Roboto Condensed','Arial Narrow','Inter',sans-serif;font-weight:700;font-size:14px}
+.mrow .ml,.mctl .ml{font-family:'Oswald','Arial Narrow','Inter',sans-serif;font-weight:600;font-size:15px}
 .mrow .ml2{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500}
 .mrow .mv{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mrow .mv.w{min-width:88px}
@@ -524,7 +520,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="panel-h">
       <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="obsBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>METAR and TAF</button></h2><div class="sub" id="obsSub">Observed and forecast airport weather</div></div>
       <div class="tools">
-        <button class="chip" id="tMetar2" aria-pressed="false" title="Show the latest METAR next to the model values in Current conditions">Show in Current conditions</button>
+        <button class="chip" id="tMetar2" aria-pressed="false" title="Show the latest METAR next to the model values in Current conditions">Compare</button>
         <label class="stn"><span class="tiny faint">METAR</span><input class="input" id="metarId" maxlength="4" aria-label="METAR station"></label>
         <label class="stn"><span class="tiny faint">TAF</span><input class="input" id="tafId" maxlength="4" aria-label="TAF station"></label>
       </div>
@@ -533,7 +529,7 @@ button,input,select{font:inherit;color:inherit}
   </section>
   <section class="panel collapsible" id="mapPanel" data-c="map">
     <div class="panel-h">
-      <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="mapBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Dropzone map</button></h2><div class="sub" id="mapSub">Estimated exit point and jump run for the selected hour</div></div>
+      <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="mapBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Dropzone map</button></h2><div class="sub" id="mapSub">Exit point, jump run and freefall drift for the selected hour</div></div>
       <div class="tools"><div class="seg" id="mapLayer" role="group" aria-label="Map layer"><button data-v="sat">Satellite</button><button data-v="map">Map</button></div></div>
     </div>
     <div class="panel-c" id="mapBody"><div id="mapCtl"></div><div id="map"></div></div>
@@ -557,6 +553,15 @@ button,input,select{font:inherit;color:inherit}
       <div class="cmp-grid" id="cmpGrid"></div>
       <div class="tiny faint" id="cmpNote" style="margin-top:12px"></div>
     </div>
+  </div>
+</section>
+
+<section class="panel collapsible" id="sumPanel" data-c="sum">
+  <div class="panel-h">
+    <div><h2><button class="ph-tog" type="button" aria-expanded="true" aria-controls="sumBody"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Conditions summary</button></h2><div class="sub" id="sumSub">For the selected hour</div></div>
+  </div>
+  <div class="panel-c" id="sumBody">
+    <div class="panel-b"><div id="sumList"></div></div>
   </div>
 </section>
 
@@ -681,8 +686,8 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.2';
-const MAP_BETA = /*MAP_BETA*/false;   // interactive spot planner, preview builds only
+const APP_VERSION = '3.21';
+const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
 const DEFAULT_LOCATION = 'skydive-utah';   // id from PRESETS below
@@ -719,6 +724,7 @@ const DEF = {
   days: 7,            // legacy, kept for older saved settings
   mbKey: '',          // Meteoblue key: never put a real key here (this file is public)
   mbUse: true,        // load Meteoblue data when a key is set (mLM model choice and comparison lines)
+  cwxKey: '',         // optional CheckWX key for complete raw METAR and TAF text (stored in this browser only)
   fillFine: false,    // Aerogram colour steps: false = 10% cloud / 5 deg / 5 mph, true = 5% / 2.5 / 2.5
   cmpMb: true,        // show the Meteoblue mLM line in the Open-Meteo comparison
   cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
@@ -738,7 +744,7 @@ const saveS = () => store.set('jw.settings', S);
 const RANGES = ['12h', '24h', '48h', '3d', '5d', '7d', '10d'];
 if (!RANGES.includes(S.range)) S.range = '7d';
 const rangeHours = r => /h$/.test(r) ? parseInt(r, 10) : null;
-const fetchDays = () => rangeHours(S.range) ? 3 : Math.min(16, parseInt(S.range, 10) + 1);   // one extra day so a 7d view runs a full 7 x 24 h from now
+const fetchDays = () => rangeHours(S.range) ? 3 : parseInt(S.range, 10);
 
 /* ---------- units ---------- */
 const U = {
@@ -960,25 +966,52 @@ function nwsToMetar(id, p) {
   const pa = v(p.barometricPressure); if (ok(pa)) tk.push('A' + String(Math.round(pa / 100 * 0.0295300 * 100)).padStart(4, '0'));
   return { raw: tk.join(' '), time: t, decoded: true };
 }
+// CheckWX (optional key): complete raw METAR and TAF text. Key goes as a query parameter so the request
+// stays a simple GET (no preflight). Cached 15 minutes as CheckWX asks.
+async function cwxRaw(kind, ids) {
+  if (!S.cwxKey) return null;
+  const ck = 'jw.cwx.' + kind + '.' + ids.join(','), c = store.get(ck, null);
+  if (c && c.ts && Date.now() - c.ts < 15 * 60 * 1000) return c.data;
+  const j = await getJSON('https://api.checkwx.com/v2/' + kind + '/' + ids.join(',') + '?x-api-key=' + encodeURIComponent(S.cwxKey), 8000);
+  const data = j && Array.isArray(j.data) ? j.data.filter(x => typeof x === 'string' && x.trim()) : null;
+  if (data) store.set(ck, { ts: Date.now(), data });
+  return data;
+}
+// Time of a METAR from its DDHHMMZ group, relative to now
+function metarTime(raw) {
+  const m = /\b(\d{2})(\d{2})(\d{2})Z\b/.exec(raw); if (!m) return NaN;
+  const now = new Date(); let t = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), +m[1], +m[2], +m[3]) / 1000;
+  if (t > now / 1000 + 3600) { const d = new Date(now); d.setUTCMonth(d.getUTCMonth() - 1); t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), +m[1], +m[2], +m[3]) / 1000; }
+  return t;
+}
+const mPre = r => { r = (r || '').trim(); return !r || /^(METAR|SPECI)\s/.test(r) ? r : 'METAR ' + r; };   // one display form for every source
 async function loadMetar(id) {
-  const why = []; let nws = null;
+  const why = []; let nws = null, cwx = null;
+  try { const d = await cwxRaw('metar', [id]); if (d && d.length) cwx = { raw: mPre(d[0]), time: metarTime(d[0]) }; }
+  catch (e) { why.push('CheckWX: ' + (e.name === 'TypeError' ? 'blocked by the browser' : e.status === 401 || e.status === 403 ? 'key not accepted' : e.message)); }
   try { nws = await getJSON('https://api.weather.gov/stations/' + id + '/observations?limit=12', 10000); }
   catch (e) { why.push('NWS: ' + (e.status === 404 ? 'station not found' : e.message || 'request failed')); }
   const feats = (nws && nws.features) || [];
-  const raw = feats.map(f => ({ raw: (f.properties.rawMessage || '').trim(), time: Date.parse(f.properties.timestamp) / 1000 })).filter(o => o.raw).sort((a, b) => b.time - a.time);
+  const raw = feats.map(f => ({ raw: mPre(f.properties.rawMessage), time: Date.parse(f.properties.timestamp) / 1000 })).filter(o => o.raw).sort((a, b) => b.time - a.time);
+  if (cwx) { // newest report from CheckWX, history from NWS where it has raw text (or rebuilt lines)
+    const hist = (raw.length ? raw : feats.map(f => nwsToMetar(id, f.properties)).filter(Boolean).map(o => Object.assign(o, { raw: mPre(o.raw) }))).filter(o => !ok(cwx.time) || Math.abs(o.time - cwx.time) > 300);
+    const list = [cwx].concat(hist).sort((a, b) => b.time - a.time);
+    return { src: list[0] === cwx ? 'CheckWX' : raw.length ? 'NWS' : 'NWS decoded', list, decoded: list[0] !== cwx && !raw.length };
+  }
   if (raw.length) return { src: 'NWS', list: raw };
   if (nws && !feats.length) why.push('NWS: no recent observations');
   try {
     const j = await getJSON('https://aviationweather.gov/api/data/metar?ids=' + id + '&format=json&hours=12', 8000);
-    if (Array.isArray(j) && j.length) return { src: 'NOAA AWC', list: j.filter(o => o.rawOb).map(o => ({ raw: o.rawOb, time: o.obsTime, name: o.name, lat: o.lat, lon: o.lon })).sort((a, b) => b.time - a.time) };
+    if (Array.isArray(j) && j.length) return { src: 'NOAA AWC', list: j.filter(o => o.rawOb).map(o => ({ raw: mPre(o.rawOb), time: o.obsTime, name: o.name, lat: o.lat, lon: o.lon })).sort((a, b) => b.time - a.time) };
     why.push('AWC: no data');
   } catch (e) { why.push('AWC: ' + (e.name === 'TypeError' ? 'blocked by the browser (no cross-site access)' : e.message)); }
-  const dec = feats.map(f => nwsToMetar(id, f.properties)).filter(Boolean).sort((a, b) => b.time - a.time);
+  const dec = feats.map(f => nwsToMetar(id, f.properties)).filter(Boolean).map(o => Object.assign(o, { raw: mPre(o.raw) })).sort((a, b) => b.time - a.time);
   if (dec.length) return { src: 'NWS decoded', list: dec, decoded: true };
   const err = new Error(why.join('; ') || 'no data'); throw err;
 }
 async function loadTaf(ids) {
   ids = ids.filter(Boolean);
+  try { const d = await cwxRaw('taf', ids); if (d && d.length) { for (const id of ids) { const r = d.find(x => new RegExp('(^|\\s)' + id + '\\s').test(x)); if (r) return { src: 'CheckWX', id, raw: r.replace(/^TAF\s+/, '').trim() }; } } } catch (e) { /* fall back to NWS */ }
   for (const id of ids) {
     if (!/^K[A-Z0-9]{3}$/.test(id)) continue;
     try {
@@ -1016,12 +1049,20 @@ function mbURL(loc) {
   if (ok(loc.elevFt)) q.set('asl', String(Math.round(loc.elevFt * 0.3048)));
   return 'https://my.meteoblue.com/packages/' + MB_PACKAGES + '?' + q.toString();
 }
+// Meteoblue is billed per call, so each location is fetched at most every 4 hours, and only while the page is visible.
+const MB_TTL = 4 * 3600 * 1000;
+const mbKeyFor = loc => 'jw.mb.' + loc.lat.toFixed(3) + ',' + loc.lon.toFixed(3);
+const mbCacheTs = loc => { const c = store.get(mbKeyFor(loc), null); return c && c.ts ? c.ts : 0; };
 async function loadMB(loc, force) {
-  const ck = 'jw.mb.' + loc.lat.toFixed(3) + ',' + loc.lon.toFixed(3);
-  if (!force) { const c = store.get(ck, null); if (c && c.ts && Date.now() - c.ts < 30 * 60 * 1000 && c.data && c.data.data_1h) { c.data._cached = c.ts; return c.data; } }
+  const ck = mbKeyFor(loc), c = store.get(ck, null), have = c && c.ts && c.data && c.data.data_1h;
+  if (have && !force && Date.now() - c.ts < MB_TTL) { c.data._cached = c.ts; return c.data; }
+  if (document.hidden && !force) { if (have) { c.data._cached = c.ts; return c.data; } throw new Error('waiting until the page is visible'); }
   const j = await getJSON(mbURL(loc), 25000);
   if (!j || !j.data_1h || !Array.isArray(j.data_1h.time)) throw new Error((j && (j.error_message || j.message)) || 'unexpected response from Meteoblue');
-  try { for (let k = localStorage.length - 1; k >= 0; k--) { const key = localStorage.key(k); if (key && key.startsWith('jw.mb.') && key !== ck) localStorage.removeItem(key); } } catch (e) { /* storage unavailable */ }
+  try { // keep the 4 most recent locations, drop older copies
+    const ks = []; for (let k = 0; k < localStorage.length; k++) { const key = localStorage.key(k); if (key && key.startsWith('jw.mb.') && key !== ck) ks.push([key, (store.get(key, {}) || {}).ts || 0]); }
+    ks.sort((a, b) => b[1] - a[1]).slice(3).forEach(([key]) => localStorage.removeItem(key));
+  } catch (e) { /* storage unavailable */ }
   store.set(ck, { ts: Date.now(), data: j });
   return j;
 }
@@ -1172,7 +1213,8 @@ function build(om, loc, hours) {
   let h = om.hourly || {};
   { // hour ranges: the last PAST_H hours, then the next `hours` hours. Day ranges: from the current hour on, no history.
     const tt = h.time || [], now = Date.now() / 1000; let a = 0; for (let i = 0; i < tt.length; i++) if (tt[i] <= now) a = i;
-    const span = hours || parseInt(S.range, 10) * 24, a0 = hours ? Math.max(0, a - PAST_H) : a, b = Math.min(tt.length, a + span);
+    // day ranges keep whole days: the forecast starts at local midnight today, so take N x 24 h from the start
+    const span = hours || parseInt(S.range, 10) * 24, a0 = hours ? Math.max(0, a - PAST_H) : 0, b = Math.min(tt.length, hours ? a + span : span);
     const h2 = {}; for (const k in h) h2[k] = Array.isArray(h[k]) ? h[k].slice(a0, b) : h[k]; h = h2;
   }
   const N = (h.time || []).length;
@@ -1303,7 +1345,7 @@ function sizeCanvas(c, w, h) {
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x;
 }
-const TFONT = s => '700 ' + s + 'px "Roboto Condensed", "Arial Narrow", Inter, sans-serif';
+const TFONT = s => '600 ' + s + 'px Oswald, "Arial Narrow", Inter, sans-serif';
 const FONT = (w, s) => w + ' ' + s + 'px Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 function niceTicks(min, max, n = 4) {
   const span = (max - min) || 1, s0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(s0))), e = s0 / mag;
@@ -1511,9 +1553,9 @@ function renderMG() {
   const X = i => L + (i + 0.5) * cw, X0 = i => L + i * cw, PW = W - L - R;
   x.clearRect(0, 0, W, lay.H);
   const yTop = P.jump.top, yBot = P.sfc.bot;
-  // night shading
-  x.fillStyle = CV['--night'];
-  for (let i = 0; i < N; i++) if (s.is_day[i] === 0) { let j = i; while (j + 1 < N && s.is_day[j + 1] === 0) j++; ['jump', 'air', 'sfc'].forEach(id => { const p = P[id]; x.fillRect(X0(i), p.top, (j - i + 1) * cw, p.bot - p.top); }); i = j; }
+  // night: a band behind the hour labels only, so no data is dimmed
+  x.fillStyle = isDark() ? 'rgba(0,0,0,.38)' : 'rgba(16,24,40,.075)';
+  for (let i = 0; i < N; i++) if (s.is_day[i] === 0) { let j = i; while (j + 1 < N && s.is_day[j + 1] === 0) j++; x.fillRect(X0(i), 19, (j - i + 1) * cw, 17); i = j; }
   // header: days + hour ticks
   x.textBaseline = 'middle';
   D.dayStart.forEach((i0, k) => {
@@ -1524,7 +1566,8 @@ function renderMG() {
   });
   const tickH = [1, 2, 3, 6, 12].find(hh => hh * cw >= 24) || 24;
   x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'center';
-  for (let i = 0; i < N; i++) { const h = D.lh[i]; if (h % tickH === 0 && h !== 0) x.fillText(D.tz.hShort(D.t[i]), X0(i), 28); }
+  x.strokeStyle = CV['--grid-strong']; x.lineWidth = 1;
+  for (let i = 0; i < N; i++) { const h = D.lh[i]; if (h % tickH === 0 && h !== 0) { x.fillText(D.tz.hShort(D.t[i]), X(i), 27); x.beginPath(); x.moveTo(Math.round(X(i)) + .5, 33); x.lineTo(Math.round(X(i)) + .5, 37); x.stroke(); } }
   // jump strip
   const pj = P.jump;
   if (pj.h > 0) {
@@ -1545,8 +1588,8 @@ function panelFrame(x, D, lay, p, ticks, fmt, yv, opts = {}) {
   x.strokeStyle = CV['--grid']; x.lineWidth = 1; x.font = FONT(500, 10.5); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
   ticks.forEach(t => { const y = Math.round(yv(t)) + .5; if (y < p.top - 1 || y > p.bot + 1) return; x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.fillText(fmt(t), L - 8, y); });
   // title row
-  x.textAlign = 'left'; x.font = TFONT(14); x.fillStyle = CV['--text']; x.fillText(p.titleText || p.title, L, p.y0 + 10);
-  if (p.hint) { const tw0 = x.measureText(p.titleText || p.title).width; x.font = FONT(500, 11); x.fillStyle = CV['--faint']; x.fillText(p.hint, L + tw0 + 12, p.y0 + 10); }
+  x.textAlign = 'left'; x.font = TFONT(15); x.fillStyle = CV['--text']; x.fillText(p.titleText || p.title, L + 10, p.y0 + 10);
+  if (p.hint) { const tw0 = x.measureText(p.titleText || p.title).width; x.font = FONT(500, 11); x.fillStyle = CV['--faint']; x.fillText(p.hint, L + 10 + tw0 + 12, p.y0 + 10); }
   if (opts.legend) { let lx = L + x.measureText(p.titleText || p.title).width + 16; x.font = FONT(500, 11); opts.legend.forEach(([c, t, dash]) => { x.strokeStyle = c; x.fillStyle = c; x.lineWidth = 2.5; if (dash) x.setLineDash([4, 3]); x.beginPath(); x.moveTo(lx, p.y0 + 10); x.lineTo(lx + 14, p.y0 + 10); x.stroke(); x.setLineDash([]); x.fillStyle = CV['--muted']; x.fillText(t, lx + 19, p.y0 + 10); lx += 19 + x.measureText(t).width + 14; }); }
   if (opts.unit) { x.font = FONT(500, 10); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.fillText(opts.unit, L - 8, p.y0 + 10); }
   if (opts.sec && S.u2) { x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.globalAlpha = .85; x.textAlign = 'left'; x.textBaseline = 'middle'; ticks.forEach(t => { const y = yv(t); if (y < p.top + (opts.secSkipTop || 0) || y > p.bot + 1) return; x.fillText(opts.sec(t), W - R + 8, y); }); if (opts.secUnit) x.fillText(opts.secUnit, W - R + 8, p.y0 + 10); x.globalAlpha = 1; }
@@ -1582,7 +1625,7 @@ function panelAir(x, D, lay, X, X0) {
     return wt > 1e-6 ? sm / wt : NaN;
   };
   const cache = new Map(), bandCol = (key, fn) => { let v = cache.get(key); if (!v) { v = fn(); cache.set(key, v); } return v; };
-  const cs = cloudStep(), nb = cols.length - 1, WASH = cols.map((_, k) => k ? Math.pow((k * cs + cs / 2) / 100, 1.2) * 0.5 : 0);
+  const cs = cloudStep(), nb = cols.length - 1, WASH = cols.map(() => 0);   // temp and wind fills show only their own field
   for (let y = 0; y < PHp; y++) {
     const fr = ((PHp - y - 0.5) / PHp * top) / rowFt - 0.5, r0 = Math.floor(fr), ay = clamp(fr - r0, 0, 1), R0 = clamp(r0, 0, nR - 1), R1 = clamp(r0 + 1, 0, nR - 1);
     for (let c = 0; c < PWp; c++) {
@@ -1606,7 +1649,6 @@ function panelAir(x, D, lay, X, X0) {
   // light grid on top of the fill
   x.strokeStyle = CV['--grid']; x.lineWidth = 1; ticks.forEach(v => { const y = Math.round(yA(v)) + .5; x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); });
   // night tint over field
-  x.fillStyle = CV['--night']; for (let i = 0; i < N; i++) if (D.s.is_day[i] === 0) x.fillRect(X0(i), p.top, lay.cw + .5, ph);
   const gy = r => p.bot - ((r + 0.5) * G.dz * 3.28084) / top * ph, gx = gi => L + (gi + 0.5) * lay.cw;
   // isotherms
   if (S.iso) {
@@ -1660,33 +1702,38 @@ function contour(F, N, nR, lv) {
    precipitation bars (own scale, peak labelled per day), MSL pressure (own scale, highs and lows labelled).
    Both axes share the same gridlines so neither needs its own grid. */
 function sfcScales(D, K) {
+  // tight fit: the data fills the plot (with a little padding), so changes read clearly
   const s = D.s, N = D.N, fdeg = S.units.temp === 'F';
   let tmn = Infinity, tmx = -Infinity;
   for (let i = 0; i < N; i++) [s.temperature_2m[i], s.dew_point_2m[i]].forEach(v => { if (ok(v)) { const u = U.t(v); tmn = Math.min(tmn, u); tmx = Math.max(tmx, u); } });
   if (!isFinite(tmn)) { tmn = 0; tmx = 10; }
-  const pad = fdeg ? 1.5 : 0.8, a = tmn - pad, b = tmx + pad;
-  const tStep = (fdeg ? [2, 5, 10, 20, 25, 50] : [1, 2, 2.5, 5, 10, 20, 25]).find(v => Math.ceil(b / v) - Math.floor(a / v) <= K) || 50;
+  const rng = Math.max(tmx - tmn, fdeg ? 4 : 2), a = tmn - rng * 0.05, b = tmx + rng * 0.05;
+  const tStep = (fdeg ? [1, 2, 2.5, 4, 5, 10, 15, 20, 25, 50] : [0.5, 1, 2, 2.5, 4, 5, 10, 20]).find(v => Math.ceil(b / v) - Math.floor(a / v) <= K) || 50;
   const used = Math.ceil(b / tStep) - Math.floor(a / tStep);
   const tLo = (Math.floor(a / tStep) - Math.floor((K - used) / 2)) * tStep;
   let wmx = 0; for (let i = 0; i < N; i++) [s.wind_speed_10m[i], s.wind_gusts_10m[i]].forEach(v => { if (ok(v)) wmx = Math.max(wmx, v); });
-  const wNeed = Math.max(U.w(wmx) * 1.05, U.w(S.limitKt) * 1.06, U.w(10));
-  const wStep = [1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100].find(v => v * K >= wNeed) || 100;
-  const score = K * wStep / wNeed + K * tStep / (b - a) + (K === 3 ? 0.25 : K === 6 ? 0.15 : 0);
+  let wNeed = Math.max(U.w(wmx) * 1.06, U.w(4));
+  [S.cautionKt, S.limitKt].forEach(k => { if (U.w(k) <= U.w(wmx) * 1.3) wNeed = Math.max(wNeed, U.w(k) * 1.04); });   // show a limit line only when the wind gets near it
+  const wStep = [1, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100].find(v => v * K >= wNeed) || 100;
+  const score = K * wStep / wNeed + K * tStep / (b - a) + (K === 3 ? 0.3 : K === 7 ? 0.2 : 0);
   return { K, tLo, tStep, tHi: tLo + K * tStep, wStep, wTop: K * wStep, score };
 }
 function panelSfc(x, D, lay, X, X0) {
   const p = lay.P.sfc, s = D.s, W = lay.W, { L, R } = MG, N = D.N, cw = lay.cw, sh = S.sfcShow;
   const yCh = p.top + 1, yAr = p.top + 16, y0 = p.top + 36, y1 = p.bot, ph = y1 - y0;
-  const sc = [4, 5, 3, 6].map(k => sfcScales(D, k)).sort((a, b) => a.score - b.score)[0], K = sc.K;
+  const sc = [4, 5, 6, 3, 7].map(k => sfcScales(D, k)).sort((a, b) => a.score - b.score)[0], K = sc.K;
   const yT = v => y1 - (v - sc.tLo) / (sc.tHi - sc.tLo) * ph, yW = v => y1 - v / sc.wTop * ph;
   const fdeg = S.units.temp === 'F', u2 = S.u2;
   const showT = sh.temp || sh.dew, showW = sh.wind || sh.gust;
   const fmtT = v => (Number.isInteger(v) ? v : v.toFixed(1)) + '°', fmtW = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
   // title row and axis units
-  x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = TFONT(14); x.fillStyle = CV['--text']; x.fillText('Surface Conditions', L, p.y0 + 10);
+  x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = TFONT(15); x.fillStyle = CV['--text']; x.fillText('Surface Conditions', L + 10, p.y0 + 10);
   const tw = x.measureText('Surface Conditions').width; x.font = FONT(500, 11); x.fillStyle = CV['--faint'];
   const hint = 'left axis temperature · right axis wind · bars precipitation · dotted line pressure';
-  if (L + tw + 14 + x.measureText(hint).width < W - R - 8) x.fillText(hint, L + tw + 14, p.y0 + 10);
+  if (L + 10 + tw + 12 + x.measureText(hint).width < W - R - 8) x.fillText(hint, L + 10 + tw + 12, p.y0 + 10);
+  // label boxes: fixed labels and daily extremes win; precipitation and pressure labels are dropped where they would collide
+  const boxes = [], late = [], lblBox = (t, cx, cy, al, f) => { x.font = f || FONT(600, 9.5); const w = x.measureText(t).width; const x0 = al === 'right' ? cx - w : al === 'left' ? cx : cx - w / 2; return [x0 - 2, cy - 6, x0 + w + 2, cy + 6]; };
+  const hit = b => boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
   const unitPair = (prim, secU, xr, align) => { x.font = FONT(600, 10); const pw = x.measureText(prim).width; x.font = FONT(500, 9.5); const sw = u2 ? x.measureText(secU).width + 4 : 0; x.textAlign = 'left'; const x0 = align === 'right' ? xr - pw - sw : xr; x.font = FONT(600, 10); x.fillStyle = CV['--muted']; x.fillText(prim, x0, p.y0 + 10); if (u2) { x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.fillText(secU, x0 + pw + 4, p.y0 + 10); } };
   if (showT) unitPair(U.tU(), fdeg ? '°C' : '°F', L - 8, 'right');
   if (showW) unitPair(U.wU(), U2.wU(), W - R + 8, 'left');
@@ -1707,12 +1754,12 @@ function panelSfc(x, D, lay, X, X0) {
     const pTop = Math.max(pmx * 1.1, 1), yP = mm => y1 - Math.min(mm, pTop) / pTop * ph * 0.5, bw = Math.max(1, cw * .72);
     for (let i = 0; i < N; i++) { const v = s.precipitation[i]; if (!ok(v) || v < 0.02) continue; const snow = ok(s.snowfall[i]) && s.snowfall[i] > 0.01; x.fillStyle = snow ? CV['--s-snow'] : CV['--s-rain']; x.globalAlpha = .72; const hgt = Math.max(1.5, y1 - yP(v)); x.beginPath(); if (x.roundRect && bw > 4) x.roundRect(X(i) - bw / 2, y1 - hgt, bw, hgt, [2, 2, 0, 0]); else x.rect(X(i) - bw / 2, y1 - hgt, bw, hgt); x.fill(); }
     x.globalAlpha = 1;
-    D.dayStart.forEach((i0, k) => { const i1 = D.dayStart[k + 1] != null ? D.dayStart[k + 1] : N; let bi = -1, bv = 0; for (let i = i0; i < i1; i++) { const v = s.precipitation[i]; if (ok(v) && v > bv) { bv = v; bi = i; } } if (bi >= 0 && bv >= 0.25) haloText(x, fPr(bv, false), X(bi), yP(bv) - 7, CV['--muted'], 'center', FONT(600, 9.5)); });
+    D.dayStart.forEach((i0, k) => { const i1 = D.dayStart[k + 1] != null ? D.dayStart[k + 1] : N; let bi = -1, bv = 0; for (let i = i0; i < i1; i++) { const v = s.precipitation[i]; if (ok(v) && v > bv) { bv = v; bi = i; } } if (bi >= 0 && bv >= 0.25) late.push([fPr(bv, false), X(bi), yP(bv) - 7]); });
   }
   // wind limits
-  if (showW) [[S.cautionKt, 'Caution', CV['--warn']], [S.limitKt, 'Limit', CV['--bad']]].forEach(([k, t, c]) => { const y = yW(U.w(k)); if (y < y0) return; x.strokeStyle = c; x.lineWidth = 1.1; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); haloText(x, t + ' ' + Math.round(U.w(k)), W - R - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); });
+  if (showW) [[S.cautionKt, 'Caution', CV['--warn']], [S.limitKt, 'Limit', CV['--bad']]].forEach(([k, t, c]) => { const y = yW(U.w(k)); if (y < y0) return; x.strokeStyle = c; x.lineWidth = 1.1; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); boxes.push(lblBox(t + ' ' + Math.round(U.w(k)), W - R - 6, y - 8, 'right', FONT(600, 10))); haloText(x, t + ' ' + Math.round(U.w(k)), W - R - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); });
   // freezing reference
-  const fz = U.t(0); if (showT && fz > sc.tLo && fz < sc.tHi) { const y = yT(fz); x.strokeStyle = CV['--s-fz']; x.globalAlpha = .7; x.lineWidth = 1; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; haloText(x, 'Freezing', L + 6, y - 8, CV['--s-fz'], 'left', FONT(600, 10)); }
+  const fz = U.t(0); if (showT && fz > sc.tLo && fz < sc.tHi) { const y = yT(fz); x.strokeStyle = CV['--s-fz']; x.globalAlpha = .7; x.lineWidth = 1; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(L, y); x.lineTo(W - R, y); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; boxes.push(lblBox('Freezing', L + 6, y - 8, 'left', FONT(600, 10))); haloText(x, 'Freezing', L + 6, y - 8, CV['--s-fz'], 'left', FONT(600, 10)); }
   // pressure (own scale, middle of the plot)
   if (sh.pres) {
     const pr = Array.from(s.pressure_msl, v => ok(v) ? U.p(v) : NaN); let qmn = Infinity, qmx = -Infinity, imn = -1, imx = -1, ilast = -1;
@@ -1723,7 +1770,7 @@ function panelSfc(x, D, lay, X, X0) {
       line(x, D, X, yQ, pr, CV['--muted'], 1.6, [1.5, 3]);
       const lab = v => inHg ? v.toFixed(2) : String(Math.round(v)), placed = [];
       x.font = FONT(600, 9.5);
-      const put = (i, dy, al) => { const t = lab(pr[i]), hw = x.measureText(t).width / 2 + 3; let px = X(i); if (al === 'right') px = Math.min(px, W - R - 4) - hw; px = clamp(px, L + hw, W - R - hw); if (placed.some(q => Math.abs(q - px) < 46)) return; placed.push(px); haloText(x, t, px, yQ(pr[i]) + dy, CV['--muted'], 'center', FONT(600, 9.5)); };
+      const put = (i, dy, al) => { const t = lab(pr[i]), hw = x.measureText(t).width / 2 + 3; let px = X(i); if (al === 'right') px = Math.min(px, W - R - 4) - hw; px = clamp(px, L + hw, W - R - hw); if (placed.some(q => Math.abs(q - px) < 46)) return; placed.push(px); late.push([t, px, yQ(pr[i]) + dy]); };
       if (qmx - qmn >= (inHg ? 0.02 : 0.6)) { put(imx, -9); put(imn, 10); }
       put(ilast, -9, 'right');
     }
@@ -1735,11 +1782,27 @@ function panelSfc(x, D, lay, X, X0) {
   if (sh.temp) line(x, D, X, yT, tt, CV['--s-temp'], 2.2);
   if (sh.gust) line(x, D, X, yW, wg, CV['--s-gust'], 1.4);
   if (sh.wind) line(x, D, X, yW, ws, CV['--text'], 2.2);
+  // daily high / low labels in the line colour (temperature and sustained wind)
+  const ext = (arr, yf, col, fmt) => D.dayStart.forEach((i0, k) => {
+    const i1 = D.dayStart[k + 1] != null ? D.dayStart[k + 1] : N; if ((i1 - i0) * cw < 36) return;
+    let hi = -1, lo = -1; for (let i = i0; i < i1; i++) { if (!ok(arr[i])) continue; if (hi < 0 || arr[i] > arr[hi]) hi = i; if (lo < 0 || arr[i] < arr[lo]) lo = i; }
+    if (hi < 0) return; const f = FONT(700, 9.5), cx = i => clamp(X(i), L + 12, W - R - 12);
+    const put = (t, px, py, dir) => {
+      x.font = f; const w = x.measureText(t).width + 6, cand = [[px, py], [px - w, py], [px + w, py], [px, py + dir * 13], [px + w, py + dir * 13], [px - w, py + dir * 13], [px, py + dir * 25], [px + w * 2, py]];
+      let c = cand.find(([a, b]) => a > L + 8 && a < W - R - 8 && b > y0 + 4 && b < y1 - 3 && !hit(lblBox(t, a, b, 'center', f))) || cand[0];
+      boxes.push(lblBox(t, c[0], c[1], 'center', f)); haloText(x, t, c[0], c[1], col, 'center', f);
+    };
+    put(fmt(arr[hi]), cx(hi), Math.max(y0 + 6, yf(arr[hi]) - 8), -1);
+    if (lo !== hi && Math.abs(yf(arr[lo]) - yf(arr[hi])) > 12) put(fmt(arr[lo]), cx(lo), Math.min(y1 - 5, yf(arr[lo]) + 9), 1);
+  });
+  if (sh.temp) ext(tt, yT, CV['--s-temp'], v => Math.round(v) + '°');
+  if (sh.wind) ext(ws, yW, CV['--text'], v => String(Math.round(v)));
+  late.forEach(([t, px, py]) => { const b = lblBox(t, px, py, 'center'); if (hit(b)) return; boxes.push(b); haloText(x, t, px, py, CV['--muted'], 'center', FONT(600, 9.5)); });
   // wind direction row
   if (sh.wind) { const hs = [1, 2, 3, 4, 6, 8, 12].find(h => h * cw >= 22) || 24; x.strokeStyle = CV['--muted']; x.fillStyle = CV['--muted']; x.lineWidth = 1.4; for (let i = 0; i < N; i++) if (D.lh[i] % hs === 0) { const wd = s.wind_direction_10m[i]; if (ok(wd)) drawArrow(x, X(i), yAr, (wd + 180) % 360, 6.5); } }
   x.restore();
   x.font = FONT(500, 9.5); x.fillStyle = CV['--faint']; x.textAlign = 'right'; x.textBaseline = 'middle';
-  if (sh.precip) x.fillText('Chance', L - 8, yCh + 3.5);
+  if (sh.precip) x.fillText('Precip %', L - 8, yCh + 3.5);
   if (sh.wind) x.fillText('Wind dir', L - 8, yAr);
   p.yT = yT; p.yW = yW;
 }
@@ -1770,7 +1833,7 @@ function renderMgLegend() {
   const lg = [];
   lg.push('<span><i class="sq" style="background:var(--good)"></i>Jumpable</span><span><i class="sq" style="background:var(--warn)"></i>Marginal</span><span><i class="sq" style="background:var(--bad)"></i>Hold</span><span><i class="sq" style="background:var(--night);border:1px solid var(--border)"></i>Night</span>');
   if (S.fill === 'clouds') lg.push('<span class="muted">Aloft cloud cover</span>' + cloudScale());
-  else lg.push('<span class="muted">Aloft ' + (S.fill === 'temp' ? 'temperature' : 'wind speed') + ' (white wash = cloud)</span>' + scaleBar(S.fill));
+  else lg.push('<span class="muted">Aloft ' + (S.fill === 'temp' ? 'temperature' : 'wind speed') + '</span>' + scaleBar(S.fill));
   lg.push('<span><i style="background:var(--s-fz)"></i>Freezing level</span>');
   const row1 = '<div class="lrow"><span class="lh">Surface</span>' + SFC_ITEMS.map(([k, t, c]) => '<button class="lchip" data-s="' + k + '" aria-pressed="' + !!S.sfcShow[k] + '" title="Show or hide ' + t.toLowerCase() + '"><i style="background:' + c + '"></i>' + t + '</button>').join('') + '<span class="tiny faint">Rain blue, snow violet. Top strip: precipitation chance. Click a series to hide or show it.</span></div>';
   $('#mgLegend').innerHTML = row1 + '<div class="lrow">' + lg.join('') + '</div>';
@@ -2507,6 +2570,7 @@ async function loadAll() {
   if (mbP) {
     const r = await mbP; if (req !== st.req) return;
     if (r.j) { try { st.mb = r.j; st.mbMulti = mbMulti(r.j); if (useMLM()) { const info = mergeMB(om, r.j); if (info && info.n) st.mbInfo = info; else st.mbErr = 'no hours overlap the Open-Meteo forecast'; } } catch (e) { st.mbErr = e.message; } }
+    else if (r.e && /^waiting until/.test(r.e.message)) st.mbErr = null;   // tab opened in the background: fetch once it is viewed
     else st.mbErr = (r.e && (r.e.name === 'TypeError' ? 'the browser could not reach Meteoblue (network, or Meteoblue blocks requests from web pages)' : r.e.message)) || 'request failed';
   }
   st.D = build(om, st.loc, rangeHours(S.range)); st.sel = nowIndex(st.D); st.fetched = Date.now();
@@ -2604,7 +2668,7 @@ function syncControls() {
   $('#model').onchange = e => { S.model = e.target.value; saveS(); loadAll(); };
   $('#days').innerHTML = RANGES.map(r => '<button data-v="' + r + '" title="' + (/h$/.test(r) ? 'Next ' + parseInt(r, 10) + ' hours' : parseInt(r, 10) + ' days') + '">' + r + '</button>').join('');
   segInit('#days', S.range, v => { S.range = v; saveS(); loadAll(); });
-  $('#refresh').onclick = () => { st.forceMB = true; loadAll(); };
+  $('#refresh').onclick = () => loadAll();   // Meteoblue keeps its 4-hour schedule; Settings has an update-now button
   segInit('#fillSeg', S.fill, v => { S.fill = v; saveS(); renderMG(); });
   const tog = (id, key) => { const b = $(id); b.setAttribute('aria-pressed', String(S[key])); b.onclick = () => { S[key] = !S[key]; saveS(); b.setAttribute('aria-pressed', String(S[key])); renderMG(); }; };
   tog('#tBarbs', 'barbs'); tog('#tIso', 'iso');
@@ -2669,6 +2733,12 @@ function initSticky() {
   if (window.ResizeObserver) new ResizeObserver(debounce(() => { if (Math.abs(hdr.offsetHeight - hh) > 1) watch(); }, 100)).observe(hdr);
   mq.addEventListener && mq.addEventListener('change', () => { if (!mq.matches) setStuck(false); else watch(); });
 }
+function mbStatus() {
+  if (!S.mbKey) return 'No key set.';
+  const ts = st.loc ? mbCacheTs(st.loc) : 0, tz = st.D ? st.D.tz : null, hm = t => tz ? tz.hm(t / 1000) : new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (st.mbErr && !ts) return 'Last attempt failed: ' + st.mbErr + '.';
+  return ts ? 'Last update ' + hm(ts) + ', next one after ' + hm(ts + MB_TTL) + '.' : 'Not loaded yet.';
+}
 function initListeners() {
   const mg = $('#mg');
   mg.addEventListener('pointermove', e => mgPointer(e, false));
@@ -2717,13 +2787,16 @@ function renderSettings() {
     row('Theme', sel('theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], S.theme)) +
     '<h3>Data</h3>' +
     row('Meteoblue API key', '<input class="input" type="password" data-k="mbKey" value="' + esc(S.mbKey) + '" autocomplete="off" spellcheck="false">', 'Stored only in this browser, never in the site code. Enter it once on each device.') +
-    row('Load Meteoblue data', sel('mbUse', [['1', 'On'], ['0', 'Off']], S.mbUse ? '1' : '0'), esc('Used by the Meteoblue mLM model choice and the Meteoblue lines in Model comparison. ' + (!S.mbKey ? 'No key set.' : st.mb ? 'Working' + (st.mbInfo && st.mbInfo.cached ? ' (cached, refreshes every 30 min or with the refresh button)' : '') + '.' : st.mbErr ? 'Last attempt failed: ' + st.mbErr : 'Not loaded yet.'))) +
+    row('Load Meteoblue data', sel('mbUse', [['1', 'On'], ['0', 'Off']], S.mbUse ? '1' : '0'), esc('Used by the Meteoblue mLM model choice and the Meteoblue lines in Model comparison. Fetched at most every 4 hours per dropzone, and only while this page is open and visible. ' + mbStatus())) +
+    (S.mbKey ? row('', '<button class="btn sm" id="mbNow">Update Meteoblue now</button>', 'Uses one call now. The 4-hour schedule continues from this update.') : '') +
+    row('CheckWX API key', '<input class="input" type="password" data-k="cwxKey" value="' + esc(S.cwxKey) + '" autocomplete="off" spellcheck="false">', 'Optional. Gives complete raw METAR and TAF text (free key from checkwxapi.com, 3,000 calls a day). Stored only in this browser.') +
     '<h3>Saved locations</h3><div class="saved">' + (savedL.length ? savedL.map((p, k) => '<div><span>' + esc(p.name) + '</span><button class="btn sm ghost" data-del="' + k + '">Remove</button></div>').join('') : '<span class="small muted">None yet. Search for a place, then use Save location.</span>') + '</div>' +
     '<div style="margin-top:24px;display:flex;gap:8px"><button class="btn" id="resetS">Reset to defaults</button><button class="btn primary" id="doneS">Done</button></div>';
   const b = $('#setBody'); b.innerHTML = h;
   $$('[data-k]', b).forEach(el => el.addEventListener('change', () => applySetting(el.dataset.k, el.value)));
   $$('[data-del]', b).forEach(el => el.onclick = () => { const a = store.get('jw.saved', []); a.splice(+el.dataset.del, 1); store.set('jw.saved', a); renderSettings(); });
-  $('#resetS').onclick = () => { const keep = { mbKey: S.mbKey }; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, JSON.parse(JSON.stringify(DEF)), keep); saveS(); applyTheme(); syncControls(); renderSettings(); afterSettings(true); };
+  const mbn = $('#mbNow'); if (mbn) mbn.onclick = () => { st.forceMB = true; loadAll(); setTimeout(renderSettings, 4000); };
+  $('#resetS').onclick = () => { const keep = { mbKey: S.mbKey, cwxKey: S.cwxKey }; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, JSON.parse(JSON.stringify(DEF)), keep); saveS(); applyTheme(); syncControls(); renderSettings(); afterSettings(true); };
   $('#doneS').onclick = closeSettings;
 }
 function applySetting(k, v) {
@@ -2738,7 +2811,8 @@ function applySetting(k, v) {
   else if (k === 'turn') { S.turnMin = clamp(+v || 0, 0, 120); }
   else if (k === 'theme') { S.theme = v; applyTheme(); }
   else if (k === 'mbKey') { S.mbKey = v.trim(); rerender = false; saveS(); st.forceMB = true; syncControls(); loadAll(); }
-  else if (k === 'mbUse') { S.mbUse = v === '1'; rerender = false; saveS(); st.forceMB = true; loadAll(); }
+  else if (k === 'mbUse') { S.mbUse = v === '1'; rerender = false; saveS(); loadAll(); }
+  else if (k === 'cwxKey') { S.cwxKey = v.trim(); rerender = false; saveS(); try { Object.keys(localStorage).filter(x => x.startsWith('jw.cwx.')).forEach(x => localStorage.removeItem(x)); } catch (e) { /* ignore */ } loadObs(st.req); }
   else if (k === 'u2') { S.u2 = v === '1'; }
   else if (k === 'fillFine') { S.fillFine = v === '1'; }
   else if (k === 'u2wind') { S.u2wind = v; }
@@ -2771,10 +2845,12 @@ function boot() {
   const ro = new ResizeObserver(debounce(() => { const w = document.body.clientWidth; if (Math.abs(w - lastW) < 4) return; lastW = w; applyCollapsibles(); if (st.D) { renderDays(); renderMG(); renderProfile(); renderHodo(); } if (st.cmp && !st.cmp.err) renderCmp(); if (st.map) st.map.invalidateSize(); }, 150));
   ro.observe(document.body);
   loadAll();
-  // canvas titles use Roboto Condensed: redraw once the web font is ready
+  // canvas titles use Oswald: redraw once the web font is ready
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (st.D) { renderMG(); renderSnd(); renderHodo(); } });
   // keep "now" fresh; reload data every 30 minutes while open
   setInterval(() => { if (document.hidden || !st.D) return; if (Date.now() - (st.fetched || 0) > 30 * 60 * 1000) loadAll(); else { renderLoc(); renderMG(); } }, 5 * 60 * 1000);
+  // coming back to a hidden tab: refresh if the data is old (Meteoblue only if its 4 hours are up)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && st.D && (Date.now() - (st.fetched || 0) > 30 * 60 * 1000 || (S.mbKey && S.mbUse && !st.mb))) loadAll(); });
 }
 boot();
 }
