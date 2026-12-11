@@ -534,21 +534,45 @@ function renderSpot() {
    Model comparison
    ============================================================ */
 function cmpSrc() { return S.cmpSrc === 'mb' && st.mbMulti ? 'mb' : 'om'; }
+// Model choice: the source switch, then one "Models" button that opens a checklist. The chosen models
+// are listed with their colours under the chart switch, as the legend.
 function renderCmpChips() {
-  const src = cmpSrc(), dk = isDark() ? 1 : 0; let h = '';
-  if (st.mbMulti) h += '<div class="seg" id="cmpSrcSeg" role="group" aria-label="Comparison source"><button data-v="om" aria-pressed="' + (src === 'om') + '">Open-Meteo</button><button data-v="mb" aria-pressed="' + (src === 'mb') + '">Meteoblue multimodel</button></div>';
+  const src = cmpSrc(), dk = isDark() ? 1 : 0, wasOpen = !!($('#cmpDD') && $('#cmpDD').classList.contains('open'));
+  let items = [];
   if (src === 'om') {
-    h += CMP_MODELS.map(m => '<button class="chip" data-m="' + m.id + '" aria-pressed="' + S.cmp.includes(m.id) + '"><span class="sw" style="background:' + m.c[dk] + '"></span>' + esc(modelName(m.id)) + '</button>').join('');
-    if (st.mb) h += '<button class="chip" data-mlm="1" aria-pressed="' + !!S.cmpMb + '"><span class="sw" style="background:' + MB_COL[dk] + '"></span>Meteoblue mLM</button>';
+    items = CMP_MODELS.map(m => ({ k: 'm', id: m.id, name: modelName(m.id), c: m.c[dk], on: S.cmp.includes(m.id) }));
+    if (st.mb) items.push({ k: 'mlm', id: 'mlm', name: 'Meteoblue mLM', c: MB_COL[dk], on: !!S.cmpMb });
   } else {
     const have = new Set(st.mbMulti.models.map(m => m.code));
-    h += MB_MODELS.filter(m => have.has(m.id)).map(m => '<button class="chip" data-mb="' + m.id + '" aria-pressed="' + S.cmpMbModels.includes(m.id) + '"><span class="sw" style="background:' + m.c[dk] + '"></span>' + esc(m.name) + '</button>').join('');
+    items = MB_MODELS.filter(m => have.has(m.id)).map(m => ({ k: 'mb', id: m.id, name: m.name, c: m.c[dk], on: S.cmpMbModels.includes(m.id) }));
   }
+  const n = items.filter(x => x.on).length;
+  let h = '';
+  if (st.mbMulti) h += '<div class="seg" id="cmpSrcSeg" role="group" aria-label="Comparison source"><button data-v="om" aria-pressed="' + (src === 'om') + '">Open-Meteo</button><button data-v="mb" aria-pressed="' + (src === 'mb') + '">Meteoblue multimodel</button></div>';
+  h += '<div class="mdd" id="cmpDD"><button class="btn sm mdd-btn" type="button" aria-haspopup="true" aria-expanded="false">Models <b>' + n + '</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' +
+    '<div class="mdd-pop" role="group" aria-label="Models to compare"><div class="mdd-hd">' + (src === 'om' ? 'Open-Meteo models' : 'Meteoblue multimodel members') + '</div>' +
+    items.map(x => '<label class="mdd-row"><input type="checkbox" data-k="' + x.k + '" data-id="' + x.id + '"' + (x.on ? ' checked' : '') + '><span class="sw" style="background:' + x.c + '"></span>' + esc(x.name) + '</label>').join('') + '</div></div>';
   $('#cmpChips').innerHTML = h;
+  $('#cmpLegend').innerHTML = items.filter(x => x.on).map(x => '<span><i class="sq" style="background:' + x.c + '"></i>' + esc(x.name) + '</span>').join('');
+  const dd = $('#cmpDD'), btn = $('.mdd-btn', dd), pop = $('.mdd-pop', dd);
+  const open = o => {
+    dd.classList.toggle('open', o); btn.setAttribute('aria-expanded', String(o));
+    if (o) { const r = btn.getBoundingClientRect(), fitsRight = r.left + pop.offsetWidth <= document.documentElement.clientWidth - 8; pop.style.left = fitsRight ? '0' : 'auto'; pop.style.right = fitsRight ? 'auto' : '0'; }
+  };
+  open(wasOpen);
+  btn.onclick = e => { e.stopPropagation(); open(!dd.classList.contains('open')); };
   $$('#cmpSrcSeg button').forEach(b => b.onclick = () => { S.cmpSrc = b.dataset.v; saveS(); renderCmpChips(); renderCmp(); });
-  $$('#cmpChips .chip[data-m]').forEach(b => b.onclick = () => { const id = b.dataset.m; S.cmp = S.cmp.includes(id) ? S.cmp.filter(x => x !== id) : CMP_MODELS.map(m => m.id).filter(x => x === id || S.cmp.includes(x)); saveS(); renderCmpChips(); loadCmp(st.req); });
-  $$('#cmpChips .chip[data-mlm]').forEach(b => b.onclick = () => { S.cmpMb = !S.cmpMb; saveS(); renderCmpChips(); renderCmp(); });
-  $$('#cmpChips .chip[data-mb]').forEach(b => b.onclick = () => { const id = b.dataset.mb; S.cmpMbModels = S.cmpMbModels.includes(id) ? S.cmpMbModels.filter(x => x !== id) : MB_MODELS.map(m => m.id).filter(x => x === id || S.cmpMbModels.includes(x)); saveS(); renderCmpChips(); renderCmp(); });
+  $$('input', dd).forEach(cb => cb.onchange = () => {
+    const id = cb.dataset.id;
+    if (cb.dataset.k === 'm') { S.cmp = S.cmp.includes(id) ? S.cmp.filter(x => x !== id) : CMP_MODELS.map(m => m.id).filter(x => x === id || S.cmp.includes(x)); saveS(); renderCmpChips(); loadCmp(st.req); }
+    else if (cb.dataset.k === 'mlm') { S.cmpMb = !S.cmpMb; saveS(); renderCmpChips(); renderCmp(); }
+    else { S.cmpMbModels = S.cmpMbModels.includes(id) ? S.cmpMbModels.filter(x => x !== id) : MB_MODELS.map(m => m.id).filter(x => x === id || S.cmpMbModels.includes(x)); saveS(); renderCmpChips(); renderCmp(); }
+  });
+  if (!renderCmpChips._bound) {
+    renderCmpChips._bound = true;
+    document.addEventListener('pointerdown', e => { const d = $('#cmpDD'); if (d && d.classList.contains('open') && !e.target.closest('#cmpDD')) { d.classList.remove('open'); $('.mdd-btn', d).setAttribute('aria-expanded', 'false'); } });
+    document.addEventListener('keydown', e => { const d = $('#cmpDD'); if (e.key === 'Escape' && d && d.classList.contains('open')) { d.classList.remove('open'); $('.mdd-btn', d).focus(); } });
+  }
 }
 async function loadCmp(req) {
   const loc = st.loc; if (!loc) return;
@@ -638,7 +662,7 @@ function renderCmp() {
   C.series.forEach(s => { x.strokeStyle = s.col[isDark() ? 1 : 0]; x.lineWidth = s.id === 'mb' ? 2.6 : 2; x.lineJoin = 'round'; x.beginPath(); let pen = false; (s[c.k] || []).forEach((v, i) => { if (!ok(v)) { pen = false; return; } const px = X(i), py = Y(c.f(v)); if (!pen) { x.moveTo(px, py); pen = true; } else x.lineTo(px, py); }); x.stroke(); });
   if (c.k === 'wind' || c.k === 'gust') { const y = Y(U.w(S.limitKt)); if (y >= Tp) { x.strokeStyle = CV['--bad']; x.setLineDash([4, 4]); x.lineWidth = 1; x.beginPath(); x.moveTo(Lp, y); x.lineTo(W - Rp, y); x.stroke(); x.setLineDash([]); haloText(x, 'Limit ' + Math.round(U.w(S.limitKt)), W - Rp - 6, y - 8, CV['--muted'], 'right', FONT(600, 10)); } }
   st.cmpGeo = [{ c, X, Y, Lp, pw, N, W, H, Tp, ph }];
-  $('#cmpNote').textContent = C.src === 'mb' ? 'Meteoblue multimodel: raw output from each model, no post-processing. Gusts, precipitation chance and winds aloft are not part of this package. Chips above are the legend. Red dashed line: your wind limit.' : 'Each model keeps its color. Chips above are the legend; click to add or remove. HRRR and RRFS stop at 18 to 48 h; NBM has no upper-air levels, so its exit-altitude line is empty.' + (st.mb ? ' The dark heavier line is the Meteoblue mLM forecast (its blended, corrected product).' : '') + ' Red dashed line: your wind limit.';
+  $('#cmpNote').textContent = C.src === 'mb' ? 'Meteoblue multimodel: raw output from each model, no post-processing. Gusts, precipitation chance and winds aloft are not part of this package. The list under the chart buttons is the legend. Red dashed line: your wind limit.' : 'Each model keeps its color. The list under the chart buttons is the legend; add or remove models with the Models button. HRRR and RRFS stop at 18 to 48 h; NBM has no upper-air levels, so its exit-altitude line is empty.' + (st.mb ? ' The dark heavier line is the Meteoblue mLM forecast (its blended, corrected product).' : '') + ' Red dashed line: your wind limit.';
 }
 function cmpHover(e, j) {
   const C = st.cmpView, G = st.cmpGeo && st.cmpGeo[j]; if (!C || !C.series || !G) return;

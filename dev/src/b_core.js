@@ -92,7 +92,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.29';
+const APP_VERSION = '3.30';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)

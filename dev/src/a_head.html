@@ -91,14 +91,26 @@ button,input,select{font:inherit;color:inherit}
 .chip:hover{background:var(--surface-2)}
 .chip[aria-pressed="true"]{border-color:var(--text);background:var(--surface-2)}
 .chip .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.mdd{position:relative}
+.mdd-btn b{font-weight:700;margin-left:2px}
+.mdd-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;transition:transform .15s}
+.mdd.open .mdd-btn svg{transform:rotate(180deg)}
+.mdd-pop{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:240px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.16);padding:6px;max-height:min(60vh,440px);overflow:auto}
+.mdd.open .mdd-pop{display:block}
+.mdd-row{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap}
+.mdd-row:hover{background:var(--surface-2)}
+.mdd-row input{accent-color:var(--accent);margin:0;width:15px;height:15px}
+.mdd-row .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.mdd-hd{font-size:11px;font-weight:600;color:var(--faint);padding:6px 8px 4px}
+#cmpLegend{margin:-4px 0 12px}
 .badge{font-family:var(--font);display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);background:var(--surface-2);white-space:nowrap}
 .badge .dot{width:7px;height:7px;border-radius:50%}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);margin-top:16px;overflow-x:clip}
-.panel-h{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--border)}
 .panel-h>div:first-child{flex:1 1 auto;min-width:0}
 .panel-h .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.panel-h .tools{margin-left:auto;display:flex;flex-wrap:nowrap;gap:8px;align-items:center;flex:none}
+.panel-h .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:0 1 auto;min-width:0}
 @media(max-width:860px){.panel-h{flex-wrap:wrap}.panel-h .tools{flex:1 1 100%;margin-left:0;flex-wrap:wrap;min-width:0}.panel-h .sub{white-space:normal}}
 .panel-b{padding:16px}
 .muted{color:var(--muted)}.faint{color:var(--faint)}
@@ -181,7 +193,7 @@ button,input,select{font:inherit;color:inherit}
    keep one size in every state; the slider sits next to the settings button. */
 .drawer{display:contents}
 .brand{order:0}.search{order:1;margin-right:auto}.drawer .lbl{order:2;font-size:11px;color:var(--faint);font-weight:500}
-#model{order:3}#days{order:4}#refresh{order:5}#openSettings{order:6}
+#model{order:3}#refresh{order:4}#days{order:5}#openSettings{order:6}
 #drawerSettings{display:none}
 #topSpace{height:var(--hdrFull,77px)}
 @media(min-width:1024px) and (max-width:1279px){.drawer .lbl{display:none}#model{max-width:170px}.top-in{gap:12px}}
@@ -202,11 +214,11 @@ button,input,select{font:inherit;color:inherit}
 /* Scrolled, on phones, tablets and any touch screen: logo, range slider and the settings button.
    Search, model and refresh open from the settings button. */
 @media(max-width:1023px),(pointer:coarse){
-  .top.condensed .top-in{flex-wrap:nowrap;height:auto;padding:6px var(--wp);gap:10px}
+  .top.condensed .top-in{flex-wrap:nowrap}
   .top.condensed .drawer{display:none}
   .top.condensed .brand{order:0;flex:none}
-  .top.condensed #days{order:1;margin-left:auto}
-  .top.condensed #openSettings{order:2}
+  .top.condensed #days{order:5;margin-left:auto}
+  .top.condensed #openSettings{order:6}
   .top.condensed #openSettings[aria-expanded="true"]{background:var(--surface-3)}
   .top.condensed.open .drawer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:absolute;left:0;right:0;top:100%;padding:10px var(--wp) 12px;background:var(--bg);border-bottom:1px solid var(--border-strong);box-shadow:0 12px 24px rgba(0,0,0,.14)}
   .top.condensed.open .drawer .search{order:1;flex:1 1 100%}
@@ -628,6 +640,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="panel-c" id="cmpBody">
     <div class="panel-b">
       <div class="cmp-top"><div class="seg" id="cmpChartSeg" role="group" aria-label="Comparison chart"></div></div>
+      <div class="legend" id="cmpLegend"></div>
       <div class="cmp-grid" id="cmpGrid"></div>
       <div class="tiny faint" id="cmpNote" style="margin-top:12px"></div>
     </div>
