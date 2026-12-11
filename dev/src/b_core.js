@@ -92,7 +92,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.28';
+const APP_VERSION = '3.29';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
@@ -551,6 +551,19 @@ async function loadMB(loc, force) {
 const mbUnix = (s, off) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000 - off * 3600 : NaN; };
 const mbTempC = u => (u && /F/i.test(u.temperature || '')) ? v => (v - 32) * 5 / 9 : v => v;
 const mbKn = u => { const w = String((u && u.windspeed) || 'ms-1').toLowerCase(); if (w.startsWith('kn')) return v => v; if (w.startsWith('kmh') || w.startsWith('km')) return v => v / 1.852; if (w.startsWith('mph')) return v => v / 1.150779; return v => v / 0.514444; };
+// Every hourly Meteoblue field the app reads; mbCheck reports which ones a response is missing
+const MB_FIELDS = ['temperature', 'relativehumidity', 'felttemperature', 'precipitation', 'precipitation_probability', 'snowfraction', 'convective_precipitation',
+  'sealevelpressure', 'surfaceairpressure', 'totalcloudcover', 'lowclouds', 'midclouds', 'highclouds', 'visibility', 'windspeed', 'winddirection', 'gust',
+  'cape', 'liftedindex', 'convectiveinhibition', 'freezinglevelheight', 'boundarylayerheight', 'isdaylight', 'thunderstorm_probability', 'fog_probability',
+  'convectiveupdraftvelocity', 'helicity', 'k_index', 'convectivecloudbase_pressure', 'convectivecloudtop_pressure'];
+function mbCheck(mb) {
+  const d = mb && mb.data_1h; if (!d || !Array.isArray(d.time)) return null;
+  const missing = MB_FIELDS.filter(f => !Array.isArray(d[f]) || !d[f].some(v => v != null));
+  const mm = mb.multimodel && mb.multimodel.data_1h, models = (mb.metadata && mb.metadata.models) || [];
+  const mmMissing = mm ? ['temperature', 'windspeed', 'cloudcover', 'precipitation'].filter(f => !Array.isArray(mm[f])) : null;
+  return { have: MB_FIELDS.length - missing.length, of: MB_FIELDS.length, missing, hours: d.time.length, units: mb.units || {}, models, mmMissing,
+    notShown: models.filter(m => !MB_MODELS.some(x => x.id === m)) };
+}
 // Overwrite Open-Meteo surface fields with Meteoblue (mLM) values where the hours overlap
 function mergeMB(om, mb) {
   const h = om.hourly; if (!h || !Array.isArray(h.time) || !mb || !mb.data_1h) return null;

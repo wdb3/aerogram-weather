@@ -193,10 +193,11 @@ function segInit(sel, val, onPick) { const el = $(sel); const set = v => $$('but
 function initRange() {
   const n = RANGES.length - 1, el = $('#days');
   el.innerHTML = '<input type="range" id="rangeIn" min="0" max="' + n + '" step="1" aria-label="Forecast range">' +
-    '<div class="rng-ticks" aria-hidden="true">' + RANGES.map((r, k) => '<span data-k="' + k + '" style="left:' + (k / n * 100) + '%">' + r + '</span>').join('') + '</div>';
+    '<div class="rng-ticks" aria-hidden="true">' + RANGES.map((r, k) => '<span data-k="' + k + '" title="' + rangeLbl(r) + '" style="left:' + (k / n * 100) + '%"></span>').join('') + '<output class="rng-val"></output></div>';
   const inp = $('#rangeIn'), show = k => {
     inp.style.setProperty('--p', (k / n * 100) + '%'); inp.setAttribute('aria-valuetext', rangeLbl(RANGES[k])); el.title = 'Forecast range: ' + rangeLbl(RANGES[k]);
     $$('.rng-ticks span', el).forEach(t => t.classList.toggle('on', +t.dataset.k === k));
+    const v = $('.rng-val', el); v.textContent = rangeLbl(RANGES[k]); v.style.left = (k / n * 100) + '%'; v.classList.toggle('first', k === 0); v.classList.toggle('last', k === n);
   };
   const commit = debounce(() => { const r = RANGES[+inp.value]; if (r !== S.range) { S.range = r; saveS(); loadAll(); } }, 350);
   inp.value = String(Math.max(0, RANGES.indexOf(S.range))); show(+inp.value);
@@ -296,7 +297,14 @@ function mbStatus() {
   if (!S.mbKey) return 'No key set.';
   const ts = st.loc ? mbCacheTs(st.loc) : 0, tz = st.D ? st.D.tz : null, hm = t => tz ? tz.hm(t / 1000) : new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (st.mbErr && !ts) return 'Last attempt failed: ' + st.mbErr + '.';
-  return ts ? 'Last update ' + hm(ts) + ', next one after ' + hm(ts + MB_TTL) + '.' : 'Not loaded yet.';
+  if (!ts) return 'Not loaded yet.';
+  const c = store.get(mbKeyFor(st.loc), null), k = c && mbCheck(c.data);
+  let f = '';
+  if (k) {
+    f = ' Fields received: ' + k.have + ' of ' + k.of + (k.missing.length ? ' (missing ' + k.missing.join(', ') + ')' : '') + ', ' + k.hours + ' hours, temperature in ' + (k.units.temperature || '?') + ', wind in ' + (k.units.windspeed || '?') + '.';
+    f += k.mmMissing == null ? ' No multimodel data.' : ' Multimodel: ' + k.models.length + ' models' + (k.mmMissing.length ? ' (missing ' + k.mmMissing.join(', ') + ')' : '') + (k.notShown.length ? '; not shown in Model comparison: ' + k.notShown.join(', ') : '') + '.';
+  }
+  return 'Last update ' + hm(ts) + ', next one after ' + hm(ts + MB_TTL) + '.' + f;
 }
 function initListeners() {
   const mg = $('#mg');

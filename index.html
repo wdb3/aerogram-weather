@@ -163,7 +163,7 @@ button,input,select{font:inherit;color:inherit}
 .results button.dz b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin:0 7px 1px 0;vertical-align:middle}
 .results .rfoot{font-size:10.5px;color:var(--faint);padding:8px 10px 4px;border-top:1px solid var(--border);margin-top:6px}
 /* forecast range slider */
-.rng{position:relative;width:300px;height:38px;flex:none}
+.rng{position:relative;width:220px;height:38px;flex:none}
 .rng input{position:absolute;left:0;right:0;top:3px;width:100%;height:18px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;--p:0%}
 .rng input:focus-visible{outline:none}
 .rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--p),var(--border-strong) var(--p))}
@@ -172,52 +172,50 @@ button,input,select{font:inherit;color:inherit}
 .rng input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--accent),0 1px 3px rgba(0,0,0,.25)}
 .rng input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--accent),0 0 0 4px var(--ring)}
 .rng-ticks{position:absolute;left:8px;right:8px;top:23px;height:14px;pointer-events:none}
-.rng-ticks span{position:absolute;top:0;transform:translateX(-50%);font:500 10px/1 var(--font);color:var(--faint);white-space:nowrap;cursor:pointer;pointer-events:auto;padding:2px 1px}
-.rng-ticks span::before{content:"";position:absolute;left:50%;top:-7px;width:1px;height:4px;background:var(--border-strong)}
-.rng-ticks span.on{color:var(--text);font-weight:700}
+.rng-ticks span{position:absolute;top:-2px;width:18px;height:14px;transform:translateX(-50%);cursor:pointer;pointer-events:auto}
+.rng-ticks span::before{content:"";position:absolute;left:50%;top:-4px;width:1px;height:4px;background:var(--border-strong)}
+.rng-val{position:absolute;top:1px;transform:translateX(-50%);font:700 10.5px/1 var(--font);color:var(--text);white-space:nowrap;pointer-events:none;transition:left .08s}
+.rng-val.first{transform:translateX(-8px)}.rng-val.last{transform:translateX(calc(-100% + 8px))}
 /* Header. The page content starts below a spacer as tall as the full header, so the header can
-   condense while scrolling without moving anything on the page. */
+   condense while scrolling without moving anything on the page. The logo mark and the range slider
+   keep one size in every state; the slider sits next to the settings button. */
 .drawer{display:contents}
 .brand{order:0}.search{order:1;margin-right:auto}.drawer .lbl{order:2;font-size:11px;color:var(--faint);font-weight:500}
 #model{order:3}#days{order:4}#refresh{order:5}#openSettings{order:6}
 #drawerSettings{display:none}
 #topSpace{height:var(--hdrFull,77px)}
-@media(min-width:1024px) and (max-width:1279px){.drawer .lbl{display:none}#model{max-width:170px}.rng{width:236px}.top-in{gap:12px}}
+@media(min-width:1024px) and (max-width:1279px){.drawer .lbl{display:none}#model{max-width:170px}.top-in{gap:12px}}
 @media(max-width:1023px){
   .brand .mark{height:40px}.wm .w1{font-size:23px}.wm .w2{font-size:10px;letter-spacing:.6em}.hide-sm{display:none}
-  .top-in{flex-wrap:wrap;height:auto;padding:8px var(--wp);gap:8px}
+  .top-in{flex-wrap:wrap;height:auto;padding:8px var(--wp);gap:8px 10px}
   .drawer .lbl{display:none}
-  .brand{order:0;flex:1 1 auto}
-  #refresh{order:1}#openSettings{order:2}
-  .search{order:3;flex:1 1 200px;max-width:none;margin-right:0}
-  #model{order:4;flex:0 1 140px;min-width:0}
-  #days{order:5;flex:1 1 100%;width:auto;margin:0 8px}
+  /* row 1: logo, then slider and settings on the right (they drop to row 2 together only if the
+     screen is too narrow); next row: search, model, refresh */
+  .brand{order:0}
+  #days{order:1;margin-left:auto}
+  #openSettings{order:2}
+  .drawer{display:flex;order:3;flex:1 1 100%;align-items:center;gap:8px;min-width:0}
+  .search{order:1;flex:1 1 180px;max-width:none;margin-right:0}
+  #model{order:2;flex:0 1 140px;min-width:0}
+  #refresh{order:3}
 }
 /* Scrolled, on phones, tablets and any touch screen: logo, range slider and the settings button.
    Search, model and refresh open from the settings button. */
 @media(max-width:1023px),(pointer:coarse){
-  .top.condensed .top-in{flex-wrap:nowrap;height:auto;padding:6px var(--wp)}
+  .top.condensed .top-in{flex-wrap:nowrap;height:auto;padding:6px var(--wp);gap:10px}
   .top.condensed .drawer{display:none}
-  .top.condensed .brand{flex:none}
-  .top.condensed .brand .mark{height:34px}
-  .top.condensed .wm{display:none}
-  .top.condensed #days{order:1;flex:1 1 auto;margin:0 6px}
+  .top.condensed .brand{order:0;flex:none}
+  .top.condensed #days{order:1;margin-left:auto}
   .top.condensed #openSettings{order:2}
   .top.condensed #openSettings[aria-expanded="true"]{background:var(--surface-3)}
   .top.condensed.open .drawer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:absolute;left:0;right:0;top:100%;padding:10px var(--wp) 12px;background:var(--bg);border-bottom:1px solid var(--border-strong);box-shadow:0 12px 24px rgba(0,0,0,.14)}
-  .top.condensed.open .drawer .search{flex:1 1 100%}
-  .top.condensed.open #model{flex:1 1 140px}
-  .top.condensed.open #drawerSettings{display:inline-flex}
-  .top.condensed.open .drawer .search{order:1}.top.condensed.open #model{order:2}.top.condensed.open #refresh{order:3}.top.condensed.open #drawerSettings{order:4}
-  .top.condensed #days{max-width:560px}
-  .top.condensed #openSettings{margin-left:auto}
+  .top.condensed.open .drawer .search{order:1;flex:1 1 100%}
+  .top.condensed.open #model{order:2;flex:1 1 140px}
+  .top.condensed.open #refresh{order:3}
+  .top.condensed.open #drawerSettings{order:4;display:inline-flex}
 }
-@media(min-width:560px) and (max-width:1023px),(min-width:560px) and (pointer:coarse){
-  .top.condensed .wm{display:flex}.top.condensed .wm .w1{font-size:19px}.top.condensed .wm .w2{font-size:8px;margin-top:4px}
-}
-@media(min-width:760px) and (max-width:1023px){
-  .search{order:1;flex:1 1 200px}#model{order:2;flex:0 1 150px}#refresh{order:3}#openSettings{order:4}
-}
+/* the wordmark drops out of the scrolled header only where the logo, slider and button would not fit */
+@media(max-width:519px){.top.condensed .wm{display:none}}
 </style>
 <header class="top">
   <div class="wrap top-in">
@@ -776,7 +774,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.28';
+const APP_VERSION = '3.29';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
@@ -1235,6 +1233,19 @@ async function loadMB(loc, force) {
 const mbUnix = (s, off) => { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s)); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000 - off * 3600 : NaN; };
 const mbTempC = u => (u && /F/i.test(u.temperature || '')) ? v => (v - 32) * 5 / 9 : v => v;
 const mbKn = u => { const w = String((u && u.windspeed) || 'ms-1').toLowerCase(); if (w.startsWith('kn')) return v => v; if (w.startsWith('kmh') || w.startsWith('km')) return v => v / 1.852; if (w.startsWith('mph')) return v => v / 1.150779; return v => v / 0.514444; };
+// Every hourly Meteoblue field the app reads; mbCheck reports which ones a response is missing
+const MB_FIELDS = ['temperature', 'relativehumidity', 'felttemperature', 'precipitation', 'precipitation_probability', 'snowfraction', 'convective_precipitation',
+  'sealevelpressure', 'surfaceairpressure', 'totalcloudcover', 'lowclouds', 'midclouds', 'highclouds', 'visibility', 'windspeed', 'winddirection', 'gust',
+  'cape', 'liftedindex', 'convectiveinhibition', 'freezinglevelheight', 'boundarylayerheight', 'isdaylight', 'thunderstorm_probability', 'fog_probability',
+  'convectiveupdraftvelocity', 'helicity', 'k_index', 'convectivecloudbase_pressure', 'convectivecloudtop_pressure'];
+function mbCheck(mb) {
+  const d = mb && mb.data_1h; if (!d || !Array.isArray(d.time)) return null;
+  const missing = MB_FIELDS.filter(f => !Array.isArray(d[f]) || !d[f].some(v => v != null));
+  const mm = mb.multimodel && mb.multimodel.data_1h, models = (mb.metadata && mb.metadata.models) || [];
+  const mmMissing = mm ? ['temperature', 'windspeed', 'cloudcover', 'precipitation'].filter(f => !Array.isArray(mm[f])) : null;
+  return { have: MB_FIELDS.length - missing.length, of: MB_FIELDS.length, missing, hours: d.time.length, units: mb.units || {}, models, mmMissing,
+    notShown: models.filter(m => !MB_MODELS.some(x => x.id === m)) };
+}
 // Overwrite Open-Meteo surface fields with Meteoblue (mLM) values where the hours overlap
 function mergeMB(om, mb) {
   const h = om.hourly; if (!h || !Array.isArray(h.time) || !mb || !mb.data_1h) return null;
@@ -2917,10 +2928,11 @@ function segInit(sel, val, onPick) { const el = $(sel); const set = v => $$('but
 function initRange() {
   const n = RANGES.length - 1, el = $('#days');
   el.innerHTML = '<input type="range" id="rangeIn" min="0" max="' + n + '" step="1" aria-label="Forecast range">' +
-    '<div class="rng-ticks" aria-hidden="true">' + RANGES.map((r, k) => '<span data-k="' + k + '" style="left:' + (k / n * 100) + '%">' + r + '</span>').join('') + '</div>';
+    '<div class="rng-ticks" aria-hidden="true">' + RANGES.map((r, k) => '<span data-k="' + k + '" title="' + rangeLbl(r) + '" style="left:' + (k / n * 100) + '%"></span>').join('') + '<output class="rng-val"></output></div>';
   const inp = $('#rangeIn'), show = k => {
     inp.style.setProperty('--p', (k / n * 100) + '%'); inp.setAttribute('aria-valuetext', rangeLbl(RANGES[k])); el.title = 'Forecast range: ' + rangeLbl(RANGES[k]);
     $$('.rng-ticks span', el).forEach(t => t.classList.toggle('on', +t.dataset.k === k));
+    const v = $('.rng-val', el); v.textContent = rangeLbl(RANGES[k]); v.style.left = (k / n * 100) + '%'; v.classList.toggle('first', k === 0); v.classList.toggle('last', k === n);
   };
   const commit = debounce(() => { const r = RANGES[+inp.value]; if (r !== S.range) { S.range = r; saveS(); loadAll(); } }, 350);
   inp.value = String(Math.max(0, RANGES.indexOf(S.range))); show(+inp.value);
@@ -3020,7 +3032,14 @@ function mbStatus() {
   if (!S.mbKey) return 'No key set.';
   const ts = st.loc ? mbCacheTs(st.loc) : 0, tz = st.D ? st.D.tz : null, hm = t => tz ? tz.hm(t / 1000) : new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (st.mbErr && !ts) return 'Last attempt failed: ' + st.mbErr + '.';
-  return ts ? 'Last update ' + hm(ts) + ', next one after ' + hm(ts + MB_TTL) + '.' : 'Not loaded yet.';
+  if (!ts) return 'Not loaded yet.';
+  const c = store.get(mbKeyFor(st.loc), null), k = c && mbCheck(c.data);
+  let f = '';
+  if (k) {
+    f = ' Fields received: ' + k.have + ' of ' + k.of + (k.missing.length ? ' (missing ' + k.missing.join(', ') + ')' : '') + ', ' + k.hours + ' hours, temperature in ' + (k.units.temperature || '?') + ', wind in ' + (k.units.windspeed || '?') + '.';
+    f += k.mmMissing == null ? ' No multimodel data.' : ' Multimodel: ' + k.models.length + ' models' + (k.mmMissing.length ? ' (missing ' + k.mmMissing.join(', ') + ')' : '') + (k.notShown.length ? '; not shown in Model comparison: ' + k.notShown.join(', ') : '') + '.';
+  }
+  return 'Last update ' + hm(ts) + ', next one after ' + hm(ts + MB_TTL) + '.' + f;
 }
 function initListeners() {
   const mg = $('#mg');
