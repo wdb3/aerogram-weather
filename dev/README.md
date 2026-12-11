@@ -42,3 +42,7 @@ python3 -c "import sys; sys.path.insert(0,'dev/test'); from shot import go; prin
 ## API keys
 
 Meteoblue and CheckWX keys are entered in the app's Settings and kept only in the browser's localStorage. Never put a key in this repo.
+
+## Icons
+
+`icon-32.png`, `icon-64.png`, `icon-192.png` and `apple-touch-icon.png` (repo root) are made from the logo mark in `src/a_head.html`. If the logo changes, run `python3 dev/tools/make_icons.py`.
