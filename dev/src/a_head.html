@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
 <title>Aerogram Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -46,7 +46,8 @@
   --brand-ink:#eef3fa; --brand-blue:#4aa3f5;
 }
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:92px}
+html{scroll-padding-top:92px;overflow-x:hidden}
+:root{--wp:max(16px,2.5vw)}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font);font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased;overflow-x:clip}
 .num,.tbl td,.tbl th,.val{font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
@@ -89,12 +90,12 @@ button,input,select{font:inherit;color:inherit}
 .badge{font-family:var(--font);display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--border);background:var(--surface-2);white-space:nowrap}
 .badge .dot{width:7px;height:7px;border-radius:50%}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
-.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);margin-top:16px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);margin-top:16px;overflow-x:clip}
 .panel-h{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--border)}
 .panel-h>div:first-child{flex:1 1 auto;min-width:0}
 .panel-h .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .panel-h .tools{margin-left:auto;display:flex;flex-wrap:nowrap;gap:8px;align-items:center;flex:none}
-@media(max-width:860px){.panel-h{flex-wrap:wrap}.panel-h .tools{flex-wrap:wrap}.panel-h .sub{white-space:normal}}
+@media(max-width:860px){.panel-h{flex-wrap:wrap}.panel-h .tools{flex:1 1 100%;margin-left:0;flex-wrap:wrap;min-width:0}.panel-h .sub{white-space:normal}}
 .panel-b{padding:16px}
 .muted{color:var(--muted)}.faint{color:var(--faint)}
 .small{font-size:12px}.tiny{font-size:11px}
@@ -135,7 +136,7 @@ button,input,select{font:inherit;color:inherit}
 
 <style>
 .top{position:sticky;top:0;z-index:1000;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--border)}
-.wrap{max-width:1360px;margin:0 auto;padding:0 max(16px,2.5vw)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 var(--wp)}
 .top-in{display:flex;align-items:center;gap:14px;height:76px}
 .brand{display:flex;align-items:center;gap:10px;white-space:nowrap;flex:none}
 .brand .mark{height:50px;width:auto;display:block}
@@ -173,7 +174,20 @@ button,input,select{font:inherit;color:inherit}
 .tctl{display:flex;align-items:center;gap:8px;margin-left:auto}
 .tctl .lbl{font-size:11px;color:var(--faint);font-weight:500}
 @media(min-width:1024px) and (max-width:1279px){.tctl .lbl{display:none}#model{max-width:170px}.rng{width:236px}.top-in{gap:12px}}
-@media(max-width:1023px){.brand .mark{height:40px}.wm .w1{font-size:23px}.wm .w2{font-size:10px;letter-spacing:.6em}.top-in{flex-wrap:wrap;height:auto;padding:10px 0;gap:8px}.tctl{width:100%;flex-wrap:wrap;margin-left:0}.tctl #model{flex:1}.tctl #days{order:10;width:calc(100% - 16px);margin:0 8px}.search{order:3;flex-basis:100%;max-width:none}.tctl{margin-left:auto}.hide-sm{display:none}}
+@media(max-width:1023px){
+  .brand .mark{height:40px}.wm .w1{font-size:23px}.wm .w2{font-size:10px;letter-spacing:.6em}.hide-sm{display:none}
+  .top{top:calc(-1 * var(--top-hide,0px))}
+  .top-in{flex-wrap:wrap;height:auto;padding:8px var(--wp) 6px;gap:8px}
+  .tctl{display:contents}.tctl .lbl{display:none}
+  .brand{order:0;flex:1 1 100%}
+  .search{order:1;flex:1 1 170px;max-width:none}
+  #refresh{order:2}#openSettings{order:3}
+  #model{order:4;flex:0 1 128px;min-width:0}
+  .tctl #days{order:5;flex:1 1 196px;width:auto;margin:0 8px}
+}
+@media(min-width:760px) and (max-width:1023px){
+  .search{flex:1 1 180px}#model{order:2;flex:0 1 150px}.tctl #days{order:3;flex:1 1 220px}#refresh{order:4}#openSettings{order:5}
+}
 </style>
 <header class="top">
   <div class="wrap top-in">
@@ -204,12 +218,12 @@ button,input,select{font:inherit;color:inherit}
 .loc .facts b{color:var(--text);font-weight:600}
 .loc .save{margin-left:4px}
 .loc .ltime{display:none}
-/* The location and daily forecast stick under the header on desktop. On phones, tablets in portrait and
-   short screens the header scrolls away and they stick to the top of the screen instead. */
-.stick{position:sticky;top:var(--hdr,77px)}
+/* The location and daily forecast stick under the header on every screen. The strip spans the page
+   edge to edge (negative margins equal to the page padding) so its background and line need no
+   oversized pseudo-elements, which made phones zoom out after rotating. */
+.stick{position:sticky;top:var(--hdr,77px);margin:0 calc(-1 * var(--wp));padding:0 var(--wp)}
 @media all{
-  .stick.stuck{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
-  .stick.stuck::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--border-strong)}
+  .stick.stuck{background:var(--bg);box-shadow:inset 0 -1px 0 var(--border-strong),0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
   .stick.stuck .loc{padding:7px 0 3px;align-items:center}
   .stick.stuck .lname{font-size:19px}
   .stick.stuck .place,.stick.stuck .facts{display:none}
@@ -227,8 +241,6 @@ button,input,select{font:inherit;color:inherit}
   .stick.stuck .tl-hi{font-size:14px}
 }
 @media(max-width:1023px),(max-height:640px){
-  .top{position:relative}
-  .stick{top:0}
   .stick.stuck .loc{padding:5px 0 1px;flex-wrap:nowrap;gap:8px}
   .stick.stuck .loc>div:first-child{min-width:0;flex:1}
   .stick.stuck .lname{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -237,10 +249,7 @@ button,input,select{font:inherit;color:inherit}
   .stick.stuck .tl-hi{font-size:13px}
   .stick.stuck .tl-lo{font-size:11px;margin-left:3px}
   .stick.stuck .tl-top{gap:6px}
-  .stick.stuck .find{display:inline-flex}
 }
-.loc .find{display:none;margin-left:auto;align-self:center;width:32px;height:32px}
-.loc .find svg{width:16px;height:16px}
 .tl.aligned.synced{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .tl.aligned.synced::-webkit-scrollbar{display:none}
 .banner{display:none;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--border-strong);background:var(--surface-2);font-size:13px}
@@ -289,7 +298,6 @@ button,input,select{font:inherit;color:inherit}
     <div class="place" id="locPlace">&nbsp;</div>
   </div>
   <div class="facts" id="locFacts"></div>
-  <button class="icon-btn find" id="stuckFind" title="Change location" aria-label="Change location"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </section>
 <section class="tl" id="dayStrip" aria-label="Daily forecast"></section>
 </div>
