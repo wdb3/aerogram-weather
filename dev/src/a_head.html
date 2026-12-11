@@ -23,7 +23,7 @@
   --border:rgba(16,24,40,.09); --border-strong:rgba(16,24,40,.18);
   --accent:#257de0; --accent-ink:#1b64be; --accent-soft:rgba(37,125,224,.10); --ring:rgba(37,125,224,.45);
   --good:#0aac23; --warn:#e9a100; --bad:#dc3c3d; --lifr:#c2399a;
-  --s-temp:#ec4647; --s-dew:#00a383; --s-wind:#257de0; --s-gust:#f47230; --s-snow:#6a4ce2; --s-rain:#2370cd; --s-press:#6a4ce2; --s-fz:#1b64be;
+  --s-temp:#ec4647; --s-dew:#00a383; --s-wind:#257de0; --s-gust:#71aaeb; --s-snow:#6a4ce2; --s-rain:#2370cd; --s-press:#6a4ce2; --s-fz:#1b64be;
   --grid:rgba(16,24,40,.07); --grid-strong:rgba(16,24,40,.16); --night:rgba(16,24,40,.045);
   --sky:#f4f7fb; --cloud:96,104,116; --halo:rgba(255,255,255,.85);
   --shadow:0 1px 2px rgba(16,24,40,.05);
@@ -39,7 +39,7 @@
   --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.16);
   --accent:#338ced; --accent-ink:#6aabf1; --accent-soft:rgba(51,140,237,.16); --ring:rgba(51,140,237,.55);
   --good:#0aac23; --warn:#fbb315; --bad:#eb6263; --lifr:#e24d8b;
-  --s-temp:#eb6263; --s-dew:#00a888; --s-wind:#338ced; --s-gust:#e76624; --s-snow:#9887ef; --s-rain:#519ced; --s-press:#9887ef; --s-fz:#6aabf1;
+  --s-temp:#eb6263; --s-dew:#00a888; --s-wind:#338ced; --s-gust:#2f77c6; --s-snow:#9887ef; --s-rain:#519ced; --s-press:#9887ef; --s-fz:#6aabf1;
   --grid:rgba(255,255,255,.07); --grid-strong:rgba(255,255,255,.16); --night:rgba(0,0,0,.28);
   --sky:#151920; --cloud:206,212,220; --halo:rgba(18,20,24,.85);
   --shadow:none;
@@ -204,8 +204,10 @@ button,input,select{font:inherit;color:inherit}
 .loc .facts b{color:var(--text);font-weight:600}
 .loc .save{margin-left:4px}
 .loc .ltime{display:none}
-@media(min-width:701px) and (min-height:641px){
-  .stick{position:sticky;top:var(--hdr,77px)}
+/* The location and daily forecast stick under the header on desktop. On phones, tablets in portrait and
+   short screens the header scrolls away and they stick to the top of the screen instead. */
+.stick{position:sticky;top:var(--hdr,77px)}
+@media all{
   .stick.stuck{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
   .stick.stuck::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--border-strong)}
   .stick.stuck .loc{padding:7px 0 3px;align-items:center}
@@ -224,6 +226,23 @@ button,input,select{font:inherit;color:inherit}
   .stick.stuck .tl-ic{width:20px;height:20px}
   .stick.stuck .tl-hi{font-size:14px}
 }
+@media(max-width:1023px),(max-height:640px){
+  .top{position:relative}
+  .stick{top:0}
+  .stick.stuck .loc{padding:5px 0 1px;flex-wrap:nowrap;gap:8px}
+  .stick.stuck .loc>div:first-child{min-width:0;flex:1}
+  .stick.stuck .lname{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stick.stuck .tl-ic{display:none}
+  .stick.stuck .tl-dn{font-size:13px}
+  .stick.stuck .tl-hi{font-size:13px}
+  .stick.stuck .tl-lo{font-size:11px;margin-left:3px}
+  .stick.stuck .tl-top{gap:6px}
+  .stick.stuck .find{display:inline-flex}
+}
+.loc .find{display:none;margin-left:auto;align-self:center;width:32px;height:32px}
+.loc .find svg{width:16px;height:16px}
+.tl.aligned.synced{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tl.aligned.synced::-webkit-scrollbar{display:none}
 .banner{display:none;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--border-strong);background:var(--surface-2);font-size:13px}
 .banner.show{display:flex;gap:10px;align-items:flex-start}
 .banner.err{border-color:color-mix(in srgb,var(--bad) 45%,transparent);background:color-mix(in srgb,var(--bad) 7%,var(--surface))}
@@ -270,6 +289,7 @@ button,input,select{font:inherit;color:inherit}
     <div class="place" id="locPlace">&nbsp;</div>
   </div>
   <div class="facts" id="locFacts"></div>
+  <button class="icon-btn find" id="stuckFind" title="Change location" aria-label="Change location"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 </section>
 <section class="tl" id="dayStrip" aria-label="Daily forecast"></section>
 </div>

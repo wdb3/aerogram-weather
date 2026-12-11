@@ -171,16 +171,36 @@ const GLYPH = {
 const glyphFor = c => !ok(c) ? 'cloud' : c === 0 ? 'sun' : c <= 2 ? 'part' : c === 3 ? 'cloud' : (c === 45 || c === 48) ? 'fog' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 95 ? 'storm' : c >= 51 ? 'rain' : 'cloud';
 const ICON_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s-6 6.6-6 10.8a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5Z"/></svg>';
 const ICON_WIND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h10.5a3 3 0 1 0-3-3M3 12.5h15a3 3 0 1 1-3 3M3 16.5h6"/></svg>';
-// The daily timeline lines up with the Aerogram's day columns when the Aerogram fits without scrolling
-// and the timeline can stick (same rule as the CSS); the Aerogram then drops its own jump strip.
-function tlAligned(D) { return !!D && matchMedia('(min-width: 701px) and (min-height: 641px)').matches && MG.L + MG.R + D.N * 4.2 <= ($('#mgWrap').clientWidth || 0); }
+// The daily timeline lines up with the Aerogram's day columns, and the Aerogram then drops its own jump
+// strip. When the Aerogram fits, the columns stretch with it ('fit'); when it is wider than the screen
+// (phones), the timeline uses the same pixel widths and scrolls sideways together with it ('scroll').
+function tlMode(D) {
+  const ww = ($('#mgWrap') || {}).clientWidth || 0; if (!D || !ww) return '';
+  return MG.L + MG.R + D.N * 4.2 <= ww ? 'fit' : 'scroll';
+}
+function tlAligned(D) { return !!tlMode(D); }
+// keep the timeline and the Aerogram scrolled to the same hours
+function tlSync() {
+  const a = $('#mgWrap'), b = $('#dayStrip'); if (!a || !b || a._sync) return; a._sync = true;
+  let lock = false;
+  const link = (from, to) => from.addEventListener('scroll', () => {
+    if (lock || !b.classList.contains('synced')) return; lock = true; to.scrollLeft = from.scrollLeft; requestAnimationFrame(() => { lock = false; });
+  }, { passive: true });
+  link(a, b); link(b, a);
+}
 function renderDays() {
   const D = st.D, el = $('#dayStrip');
   if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="tl-d"><div class="skel tl-sk"></div></div>').join(''); return; }
-  const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600, al = tlAligned(D);
-  el.classList.toggle('aligned', al);
-  el.style.gridTemplateColumns = al ? (MG.L + 1) + 'px ' + D.days.map(d => 'minmax(0,' + (d.i1 - d.i0) + 'fr)').join(' ') + ' ' + (MG.R + 1) + 'px' : '';
-  const cwPx = al ? (($('#mgWrap').clientWidth || 0) - MG.L - MG.R) / D.N : 0;
+  const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600, mode = tlMode(D), al = !!mode;
+  el.classList.toggle('aligned', al); el.classList.toggle('synced', mode === 'scroll');
+  // gutters follow the Aerogram's position inside its panel, so day lines land on the chart's day lines
+  const wr = al ? $('#mgWrap').getBoundingClientRect() : null, er = al ? el.getBoundingClientRect() : null;
+  const gl = al ? Math.round(MG.L + Math.max(0, wr.left - er.left)) : 0, gr = al ? Math.round(MG.R + Math.max(0, er.right - wr.right)) : 0;
+  const W = al ? Math.max($('#mgWrap').clientWidth, MG.L + MG.R + D.N * 4.2) : 0, cwPx = al ? (W - MG.L - MG.R) / D.N : 0;
+  el.style.gridTemplateColumns = !al ? '' : mode === 'fit'
+    ? gl + 'px ' + D.days.map(d => 'minmax(0,' + (d.i1 - d.i0) + 'fr)').join(' ') + ' ' + gr + 'px'
+    : gl + 'px ' + D.days.map(d => ((d.i1 - d.i0) * cwPx).toFixed(2) + 'px').join(' ') + ' ' + gr + 'px';
+  tlSync();
   el.innerHTML = (al ? '<div class="tl-g" aria-hidden="true"><span class="gu">Daily</span><span>Jump</span></div>' : '') + D.days.map((d, k) => {
     const sel = st.sel >= d.i0 && st.sel < d.i1, today = now >= d.t && now < d.t + 86400;
     let g = 0, w = 0, b = 0, cells = '';
@@ -195,6 +215,7 @@ function renderDays() {
       '<span class="tl-j" aria-hidden="true">' + cells + mk + '</span></button>';
   }).join('') + (al ? '<div class="tl-g r" aria-hidden="true"><span class="gu">' + U.tU() + '<br>' + esc(U.wU()) + ' gust</span><span></span></div>' : '');
   $$('.tl-d', el).forEach(b => b.onclick = () => { const d = D.days[+b.dataset.k]; let best = d.i0; for (let i = d.i0; i < d.i1; i++) if (D.lh[i] === 12) best = i; select(best, false); });
+  if (mode === 'scroll') el.scrollLeft = $('#mgWrap').scrollLeft;
 }
 
 /* ============================================================
@@ -446,11 +467,11 @@ function panelSfc(x, D, lay, X, X0) {
   }
   // lines: dew point, temperature, gusts (band to wind), wind
   const tt = Array.from(s.temperature_2m, U.t), td = Array.from(s.dew_point_2m, U.t), ws = Array.from(s.wind_speed_10m, U.w), wg = Array.from(s.wind_gusts_10m, U.w);
-  if (sh.gust && sh.wind) { x.fillStyle = CV['--s-gust']; x.globalAlpha = .13; x.beginPath(); let st0 = false; for (let i = 0; i < N; i++) { if (!ok(wg[i])) continue; if (!st0) { x.moveTo(X(i), yW(wg[i])); st0 = true; } else x.lineTo(X(i), yW(wg[i])); } for (let i = N - 1; i >= 0; i--) if (ok(ws[i])) x.lineTo(X(i), yW(ws[i])); x.closePath(); x.fill(); x.globalAlpha = 1; }
+  if (sh.gust && sh.wind) { x.fillStyle = CV['--s-wind']; x.globalAlpha = isDark() ? .16 : .11; x.beginPath(); let st0 = false; for (let i = 0; i < N; i++) { if (!ok(wg[i])) continue; if (!st0) { x.moveTo(X(i), yW(wg[i])); st0 = true; } else x.lineTo(X(i), yW(wg[i])); } for (let i = N - 1; i >= 0; i--) if (ok(ws[i])) x.lineTo(X(i), yW(ws[i])); x.closePath(); x.fill(); x.globalAlpha = 1; }
   if (sh.dew) line(x, D, X, yT, td, CV['--s-dew'], 1.8);
   if (sh.temp) line(x, D, X, yT, tt, CV['--s-temp'], 2.2);
-  if (sh.gust) line(x, D, X, yW, wg, CV['--s-gust'], 1.4);
-  if (sh.wind) line(x, D, X, yW, ws, CV['--text'], 2.2);
+  if (sh.gust) line(x, D, X, yW, wg, CV['--s-gust'], 1.1);
+  if (sh.wind) line(x, D, X, yW, ws, CV['--s-wind'], 2.2);
   // daily high / low labels in the line colour (temperature and sustained wind)
   const ext = (arr, yf, col, fmt) => D.dayStart.forEach((i0, k) => {
     const i1 = D.dayStart[k + 1] != null ? D.dayStart[k + 1] : N; if ((i1 - i0) * cw < 36) return;
@@ -465,7 +486,7 @@ function panelSfc(x, D, lay, X, X0) {
     if (lo !== hi && Math.abs(yf(arr[lo]) - yf(arr[hi])) > 12) put(fmt(arr[lo]), cx(lo), Math.min(y1 - 5, yf(arr[lo]) + 9), 1);
   });
   if (sh.temp) ext(tt, yT, CV['--s-temp'], v => Math.round(v) + '°');
-  if (sh.wind) ext(ws, yW, CV['--text'], v => String(Math.round(v)));
+  if (sh.wind) ext(ws, yW, CV['--s-wind'], v => String(Math.round(v)));
   late.forEach(([t, px, py]) => { const b = lblBox(t, px, py, 'center'); if (hit(b)) return; boxes.push(b); haloText(x, t, px, py, CV['--muted'], 'center', FONT(600, 9.5)); });
   // wind direction row
   if (sh.wind) { const hs = [1, 2, 3, 4, 6, 8, 12].find(h => h * cw >= 22) || 24; x.strokeStyle = CV['--muted']; x.fillStyle = CV['--muted']; x.lineWidth = 1.4; for (let i = 0; i < N; i++) if (D.lh[i] % hs === 0) { const wd = s.wind_direction_10m[i]; if (ok(wd)) drawArrow(x, X(i), yAr, (wd + 180) % 360, 6.5); } }
@@ -497,7 +518,7 @@ function scaleBar(kind) {
   return '<span class="scale"><span class="sw"><span class="sbar" style="background:linear-gradient(90deg,' + stops.join(',') + ')"></span><span class="sticks">' + ticks.map(t => '<i style="left:' + pct(t) + '">' + t + '</i>').join('') + '</span>' +
     (S.u2 ? '<span class="sticks s2">' + ticks.map(t => '<i style="left:' + pct(t) + '">' + t2(t) + '</i>').join('') + '</span>' : '') + '</span><span class="su">' + unit + (S.u2 ? '<br><span class="faint">' + u2 + '</span>' : '') + '</span></span>';
 }
-const SFC_ITEMS = [['temp', 'Temperature', 'var(--s-temp)'], ['dew', 'Dew point', 'var(--s-dew)'], ['wind', 'Wind', 'var(--text)'], ['gust', 'Gusts', 'var(--s-gust)'], ['precip', 'Precipitation', 'linear-gradient(90deg,var(--s-rain) 50%,var(--s-snow) 50%)'], ['pres', 'Pressure', 'repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 5px)']];
+const SFC_ITEMS = [['temp', 'Temperature', 'var(--s-temp)'], ['dew', 'Dew point', 'var(--s-dew)'], ['wind', 'Wind', 'var(--s-wind)'], ['gust', 'Gusts', 'var(--s-gust)'], ['precip', 'Precipitation', 'linear-gradient(90deg,var(--s-rain) 50%,var(--s-snow) 50%)'], ['pres', 'Pressure', 'repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 5px)']];
 function renderMgLegend() {
   const lg = [];
   lg.push('<span><i class="sq" style="background:var(--good)"></i>Jumpable</span><span><i class="sq" style="background:var(--warn)"></i>Marginal</span><span><i class="sq" style="background:var(--bad)"></i>Hold</span><span><i class="sq" style="background:var(--night);border:1px solid var(--border)"></i>Night</span>');

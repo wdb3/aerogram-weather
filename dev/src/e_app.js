@@ -253,17 +253,18 @@ function initCollapsibles() {
 }
 /* location and daily timeline stick under the toolbar while scrolling (wider screens only) */
 function initSticky() {
-  const hdr = $('.top'), stick = $('#stick'), sent = $('#stickTop'), mq = matchMedia('(min-width: 701px) and (min-height: 641px)');
+  // Desktop: the header sticks and the strip sticks under it. Compact (phones, portrait tablets, short
+  // screens): the header scrolls away and the strip sticks to the top, with a button back to search.
+  const hdr = $('.top'), stick = $('#stick'), sent = $('#stickTop'), mq = matchMedia('(min-width: 1024px) and (min-height: 641px)');
   let io = null, hh = 0;
   const setStuck = on => {
-    on = on && mq.matches;
     if (on === stick.classList.contains('stuck')) return;
     if (on) { const h0 = stick.offsetHeight; stick.classList.add('stuck'); stick.style.marginBottom = Math.max(0, h0 - stick.offsetHeight) + 'px'; }
     else { stick.classList.remove('stuck'); stick.style.marginBottom = ''; }
     if (st.map) setTimeout(() => st.map.invalidateSize(), 50);
   };
   const watch = () => {
-    hh = hdr.offsetHeight; document.documentElement.style.setProperty('--hdr', hh + 'px');
+    hh = mq.matches ? hdr.offsetHeight : 0; document.documentElement.style.setProperty('--hdr', hh + 'px');
     if (io) io.disconnect();
     if (!window.IntersectionObserver) return;
     io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < hh + 2), { rootMargin: '-' + (hh + 1) + 'px 0px 0px 0px', threshold: 0 });
@@ -271,7 +272,8 @@ function initSticky() {
   };
   watch();
   if (window.ResizeObserver) new ResizeObserver(debounce(() => { if (Math.abs(hdr.offsetHeight - hh) > 1) watch(); }, 100)).observe(hdr);
-  mq.addEventListener && mq.addEventListener('change', () => { if (!mq.matches) setStuck(false); else watch(); });
+  mq.addEventListener && mq.addEventListener('change', () => { setStuck(false); watch(); });
+  $('#stuckFind').onclick = () => { window.scrollTo(0, 0); const q = $('#q'); q.focus(); doSearch(q.value); };
 }
 function mbStatus() {
   if (!S.mbKey) return 'No key set.';
