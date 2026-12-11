@@ -35,6 +35,16 @@ const PRESETS = [
   { id: 'skydive-elsinore', name: 'Skydive Elsinore', place: 'Skylark Airport (CA89), Lake Elsinore, California', lat: 33.632978, lon: -117.301572, elevFt: 1262, metar: 'KF70', taf: ['KRIV', 'KONT'] }
 ];
 
+// Default places in the search list (not dropzones). City points and elevations from the Open-Meteo
+// geocoder (GeoNames). Home comes from the address entered in Settings, which stays in this browser
+// (this file is public, so no personal address belongs here). Its coordinates are looked up the first
+// time Home is picked, then kept in this browser.
+const PLACES = [
+  { id: 'south-jordan', name: 'South Jordan', place: 'Utah, United States', lat: 40.56217, lon: -111.92966, elevFt: 4439 },
+  { id: 'salt-lake-city', name: 'Salt Lake City', place: 'Utah, United States', lat: 40.76078, lon: -111.89105, elevFt: 4262 },
+  { id: 'boise', name: 'Boise', place: 'Idaho, United States', lat: 43.6135, lon: -116.20345, elevFt: 2700 }
+];
+
 // Open-Meteo model identifiers (confirmed against the Open-Meteo source, Dec 2026)
 const MODELS = [
   { id: 'best_match', name: 'Best match', note: 'Open-Meteo picks the best regional models' },
@@ -82,7 +92,7 @@ const CURR = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 
    person makes in Settings are saved in that browser only and
    override these until "Reset to defaults" is used.
    ============================================================ */
-const APP_VERSION = '3.23';
+const APP_VERSION = '3.24';
 const MAP_BETA = /*MAP_BETA*/true;    // interactive spot planner (on in the live page since 3.21)
 const GRID_BETA = /*GRID_BETA*/false; // winds aloft by hour table, preview builds only
 const PAST_H = 3;                      // hours of history shown in the 12h, 24h and 48h ranges (day ranges start now)
@@ -106,7 +116,7 @@ const DEF = {
   limitKt: 21.72,     // wind hold threshold (25 mph), stored in knots
   turnMin: 20,        // minutes before sunset for the last load
   model: 'gfs_seamless',
-  range: '7d',        // '12h', '24h', '48h', '3d', '5d', '7d', '10d'
+  range: '7d',        // one of RANGES: 12h, 24h, 48h, then 3d to 10d in whole days
   cmp: ['ncep_hrrr_conus', 'gfs_global', 'ecmwf_ifs025', 'icon_seamless'],
   fill: 'clouds',     // airgram fill: 'clouds', 'temp', 'wind'
   barbs: true, iso: true,
@@ -121,6 +131,7 @@ const DEF = {
   mbKey: '',          // Meteoblue key: never put a real key here (this file is public)
   mbUse: true,        // load Meteoblue data when a key is set (mLM model choice and comparison lines)
   cwxKey: '',         // optional CheckWX key for complete raw METAR and TAF text (stored in this browser only)
+  homeAddr: '',       // Home in the search list; entered in Settings, stored in this browser only
   fillFine: false,    // Aerogram colour steps: false = 10% cloud / 5 deg / 5 mph, true = 5% / 2.5 / 2.5
   cmpMb: true,        // show the Meteoblue mLM line in the Open-Meteo comparison
   cmpSrc: 'om',       // comparison source: 'om' (Open-Meteo models) or 'mb' (Meteoblue multimodel)
@@ -137,7 +148,8 @@ if (![1, 3].includes(+S.gridStep)) S.gridStep = 1;
 if (Array.isArray(S.cmp) && S.cmp.includes('gfs_seamless')) { S.cmp = S.cmp.filter(m => m !== 'gfs_seamless'); if (!S.cmp.includes('gfs_global')) S.cmp.unshift('gfs_global'); }
 delete S.wtView;
 const saveS = () => store.set('jw.settings', S);
-const RANGES = ['12h', '24h', '48h', '3d', '5d', '7d', '10d'];
+const RANGES = ['12h', '24h', '48h', '3d', '4d', '5d', '6d', '7d', '8d', '9d', '10d'];
+const rangeLbl = r => /h$/.test(r) ? parseInt(r, 10) + ' hours' : parseInt(r, 10) + ' days';
 if (!RANGES.includes(S.range)) S.range = '7d';
 const rangeHours = r => /h$/.test(r) ? parseInt(r, 10) : null;
 const fetchDays = () => rangeHours(S.range) ? 3 : parseInt(S.range, 10);
@@ -319,6 +331,59 @@ function cmpURL(loc, models, days) {
   if (ok(loc.elevFt)) q.set('elevation', (loc.elevFt * 0.3048).toFixed(1));
   if (rangeHours(S.range)) q.set('past_days', '1');
   return 'https://api.open-meteo.com/v1/forecast?' + q.toString();
+}
+// Photon (komoot): OpenStreetMap search built for search-as-you-type, covering addresses, streets,
+// places and points of interest. Biased toward the current location so nearby US results rank first.
+async function photon(q, bias, limit) {
+  const p = new URLSearchParams({ q, limit: String(limit || 10), lang: 'en' });
+  if (bias && ok(bias.lat)) { p.set('lat', bias.lat.toFixed(3)); p.set('lon', bias.lon.toFixed(3)); }
+  const j = await getJSON('https://photon.komoot.io/api/?' + p, 8000);
+  return (j && j.features) || [];
+}
+const isDZName = s => /skydiv|parachut|free ?fall|drop ?zone|jump (center|zone)/i.test(s || '');
+const PLACE_V = ['city', 'town', 'village', 'hamlet', 'suburb', 'neighbourhood', 'quarter', 'locality', 'county', 'state', 'country', 'isolated_dwelling'];
+function photonItem(f) {
+  const p = f.properties || {}, c = f.geometry && f.geometry.coordinates; if (!c || !ok(c[1])) return null;
+  const line = p.housenumber && p.street ? p.housenumber + ' ' + p.street : (p.name || p.street || '');
+  if (!line) return null;
+  const town = p.city || p.town || p.village || p.district || p.locality || p.county || '';
+  const kind = p.housenumber ? 'Address' : p.osm_value === 'aerodrome' ? 'Airport' : p.type === 'street' || p.osm_key === 'highway' ? 'Street' : PLACE_V.includes(p.osm_value) || ['city', 'district', 'locality', 'county', 'state'].includes(p.type) ? 'Place' : 'Point of interest';
+  const area = [town && town !== line ? town : '', p.state && p.state !== line ? p.state : '', p.postcode, p.countrycode === 'US' ? 'US' : p.country].filter(Boolean).join(', ');
+  const id = 'ph-' + (p.osm_type || '') + (p.osm_id || (c[1].toFixed(4) + c[0].toFixed(4)));
+  return { id, label: line, kind, area, dz: isDZName(p.name), loc: { id, name: line, place: area, lat: c[1], lon: c[0] } };
+}
+// Skydiving dropzones from OpenStreetMap (Overpass), within 200 mi of a 0.5 degree grid point.
+// One request per grid cell, kept 14 days in this browser.
+const DZ_TTL = 14 * 864e5;
+async function dzNear(lat, lon) {
+  const g = [Math.round(lat * 2) / 2, Math.round(lon * 2) / 2], ck = 'jw.dz.' + g.join(','), c = store.get(ck, null);
+  if (c && Date.now() - c.ts < DZ_TTL) return c.list;
+  const a = '(around:322000,' + g[0] + ',' + g[1] + ')';
+  const q = '[out:json][timeout:20];(nwr["sport"~"^(skydiving|parachuting)$"]' + a + ';nwr["name"~"skydiv|parachut",i]["highway"!~"."]' + a + ';);out center tags 150;';
+  const j = await getJSON('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q), 25000);
+  const list = [];
+  ((j && j.elements) || []).forEach(e => {
+    const t = e.tags || {}, la = ok(e.lat) ? e.lat : e.center && e.center.lat, lo = ok(e.lon) ? e.lon : e.center && e.center.lon;
+    if (!t.name || !ok(la) || !ok(lo)) return;
+    if (list.some(d => miBetween(d, { lat: la, lon: lo }) < 1)) return;   // building, airfield and node for the same DZ
+    list.push({ id: 'osm-' + e.type[0] + e.id, name: t.name, lat: +la.toFixed(5), lon: +lo.toFixed(5), area: [t['addr:city'], t['addr:state']].filter(Boolean).join(', ') });
+  });
+  store.set(ck, { ts: Date.now(), list });
+  return list;
+}
+const miBetween = (a, b) => { const R = 3958.8, p1 = a.lat * deg, p2 = b.lat * deg, dp = p2 - p1, dl = (b.lon - a.lon) * deg; const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
+// Places with an address but no stored coordinates (Home): look up once, keep in this browser
+const placesList = () => (S.homeAddr ? [{ id: 'home', name: 'Home', place: S.homeAddr, addr: S.homeAddr }] : []).concat(PLACES);
+async function placeLL(p) {
+  if (ok(p.lat)) return p;
+  const all = store.get('jw.placeLL', {}); if (all[p.id] && ok(all[p.id].lat) && all[p.id].addr === p.addr) return Object.assign({}, p, all[p.id]);
+  const fs = (await photon(p.addr, st.loc, 5)).map(f => ({ f, it: photonItem(f) })).filter(x => x.it);
+  const num = (p.addr.match(/^\s*(\d+)/) || ['', ''])[1], low = p.addr.toLowerCase();
+  const best = (num && fs.find(x => x.f.properties.housenumber === num)) || fs.find(x => (x.f.properties.street || x.f.properties.name || '') && low.includes((x.f.properties.street || x.f.properties.name).toLowerCase())) || fs[0];
+  if (!best) throw new Error('address not found');
+  const ll = { addr: p.addr, lat: +best.it.loc.lat.toFixed(6), lon: +best.it.loc.lon.toFixed(6), match: num && best.f.properties.housenumber === num ? 'address' : 'street' };
+  all[p.id] = ll; store.set('jw.placeLL', all);
+  return Object.assign({}, p, ll);
 }
 async function geocode(name) {
   const q = new URLSearchParams({ name, count: '8', language: 'en', format: 'json' });

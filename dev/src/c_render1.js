@@ -86,7 +86,7 @@ function renderLoc() {
     f.push('Surface data <b>' + (st.mbInfo ? 'Meteoblue' : 'Open-Meteo') + '</b>');
   }
   const savedL = store.get('jw.saved', []);
-  const isSaved = PRESETS.some(p => p.id === L.id) || savedL.some(p => p.id === L.id);
+  const isSaved = PRESETS.some(p => p.id === L.id) || placesList().some(p => p.id === L.id) || savedL.some(p => p.id === L.id);
   $('#locFacts').innerHTML = f.map(x => '<span>' + x + '</span>').join('') + (isSaved ? '' : '<button class="btn sm save" id="saveLoc">Save location</button>');
   const sb = $('#saveLoc'); if (sb) sb.onclick = () => { const a = store.get('jw.saved', []); a.push(Object.assign({}, L)); store.set('jw.saved', a); renderLoc(); toast('Saved ' + L.name); };
 }

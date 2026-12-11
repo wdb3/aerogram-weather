@@ -79,16 +79,31 @@ function setLocation(loc) { st.loc = loc; store.set('jw.loc', loc); st.mapKey = 
 /* ============================================================
    Search
    ============================================================ */
-let resItems = [], resAct = -1;
+let resItems = [], resAct = -1, resBest = 0;
 function closeResults() { $('#results').classList.remove('open'); $('#q').setAttribute('aria-expanded', 'false'); resAct = -1; }
-function showResults(groups) {
-  resItems = []; let h = '';
-  groups.forEach(([title, items]) => { if (!items.length) return; h += '<div class="grp">' + esc(title) + '</div>'; items.forEach(it => { resItems.push(it); h += '<button role="option" data-k="' + (resItems.length - 1) + '"><b>' + esc(it.label) + '</b><span>' + esc(it.sub || '') + '</span></button>'; }); });
+// groups: [title, items]; an item with best:true is what Enter picks when nothing is highlighted
+function showResults(groups, foot) {
+  resItems = []; resBest = 0; let h = '';
+  groups.forEach(([title, items]) => {
+    if (!items.length) return; h += '<div class="grp">' + esc(title) + '</div>';
+    items.forEach(it => {
+      if (it.best && !resItems.some(x => x.best)) resBest = resItems.length;
+      resItems.push(it);
+      h += '<button role="option" data-k="' + (resItems.length - 1) + '"' + (it.dz ? ' class="dz"' : '') + '><b>' + esc(it.label) + (it.tag ? '<i>' + esc(it.tag) + '</i>' : '') + '</b><span>' + esc(it.sub || '') + '</span></button>';
+    });
+  });
+  if (foot) h += '<div class="rfoot">' + foot + '</div>';
   const r = $('#results'); r.innerHTML = h || '<div class="grp">No matches</div>'; r.classList.add('open'); $('#q').setAttribute('aria-expanded', 'true');
   $$('button', r).forEach(b => b.onclick = () => pick(resItems[+b.dataset.k]));
 }
 async function pick(it) {
   if (!it) return;
+  if (it.setHome) { closeResults(); openSettings(); setTimeout(() => { const f = $('#setBody [data-k=homeAddr]'); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } }, 60); return; }
+  if (it.place) {   // default place that may need its address looked up first
+    let p = it.place;
+    if (!ok(p.lat)) { toast('Finding ' + p.name); try { p = await placeLL(p); } catch (e) { toast('Could not find that address'); return; } }
+    return setLocation({ id: p.id, name: p.name, place: p.place, lat: p.lat, lon: p.lon, elevFt: ok(p.elevFt) ? p.elevFt : null });
+  }
   if (it.loc) return setLocation(it.loc);
   if (it.icao) {
     toast('Looking up ' + it.icao); const s = await stationInfo(it.icao);
@@ -96,23 +111,68 @@ async function pick(it) {
     setLocation({ id: 'stn-' + it.icao, name: s.name || it.icao, place: it.icao + ' · ' + s.lat.toFixed(4) + ', ' + s.lon.toFixed(4), lat: s.lat, lon: s.lon, elevFt: ok(s.elevM) ? s.elevM * 3.28084 : null, metar: it.icao, taf: [it.icao] });
   }
 }
+// One search at a time: presets, places and saved show at once; Photon fills addresses and places;
+// OpenStreetMap dropzones near the reference point arrive last (cached per area).
+const SR = { seq: 0, osm: {} };
+const fMi = m => m < 10 ? m.toFixed(1) + ' mi' : Math.round(m) + ' mi';
+function dzItems(ql, ref, extraDz) {
+  const pool = [];
+  const add = d => { if (!pool.some(x => x.id === d.id || miBetween(x, d) < 1.5)) pool.push(d); };
+  PRESETS.forEach(p => add({ id: p.id, name: p.name, lat: p.lat, lon: p.lon, area: p.place, loc: p }));
+  (extraDz || []).forEach(add);
+  Object.values(SR.osm).forEach(list => list.forEach(d => add({ id: d.id, name: d.name, lat: d.lat, lon: d.lon, area: d.area || 'Dropzone (OpenStreetMap)', loc: { id: d.id, name: d.name, place: d.area ? 'Dropzone, ' + d.area : 'Dropzone', lat: d.lat, lon: d.lon } })));
+  const hit = d => !!ql && (d.name + ' ' + d.area).toLowerCase().includes(ql);
+  pool.forEach(d => { d.mi = ref ? miBetween(ref, d) : NaN; d.hit = hit(d); });
+  const named = pool.filter(d => d.hit).sort((a, b) => (a.mi || 0) - (b.mi || 0));
+  const near = pool.filter(d => !d.hit && ok(d.mi) && d.mi <= 300).sort((a, b) => a.mi - b.mi);
+  return named.concat(near).slice(0, ql ? 4 : 8).map(d => ({ label: d.name, sub: (ok(d.mi) ? (d.mi < 0.3 ? 'Here' : fMi(d.mi)) + ' · ' : '') + d.area, loc: d.loc, dz: true, best: d.hit }));
+}
+async function osmFor(ref, seq, redraw) {
+  if (!ref || !ok(ref.lat)) return;
+  const k = (Math.round(ref.lat * 2) / 2) + ',' + (Math.round(ref.lon * 2) / 2); if (SR.osm[k]) return;
+  try { SR.osm[k] = await dzNear(ref.lat, ref.lon); if (seq === SR.seq) redraw(); } catch (e) { /* Overpass busy: presets only */ }
+}
 const doSearch = debounce(async q => {
-  const ql = q.trim().toLowerCase(); const savedL = store.get('jw.saved', []);
-  const asLoc = p => ({ label: p.name, sub: p.place || '', loc: p });
-  const pre = PRESETS.filter(p => !ql || (p.name + ' ' + p.place).toLowerCase().includes(ql)).map(asLoc);
-  const sav = savedL.filter(p => !ql || (p.name + ' ' + (p.place || '')).toLowerCase().includes(ql)).map(asLoc);
+  const seq = ++SR.seq, raw = q.trim(), ql = raw.toLowerCase();
+  const has = t => !ql || t.toLowerCase().includes(ql);
+  const placeLLs = store.get('jw.placeLL', {});
+  // a name match outranks an address match (typing "south jordan" means the city, not Home)
+  const mine = placesList().filter(p => has(p.name + ' ' + p.place)).map(p => { const ll = ok(p.lat) ? p : placeLLs[p.id] && placeLLs[p.id].addr === p.addr ? placeLLs[p.id] : null; return { label: p.name, sub: p.place, place: p, ll: ll && ok(ll.lat) ? ll : null, best: !!ql && p.name.toLowerCase().includes(ql) }; }).sort((a, b) => b.best - a.best);
+  if (!S.homeAddr && (!ql || 'home'.includes(ql))) mine.unshift({ label: 'Home', sub: 'Add your home address in Settings', setHome: true });
+  const sav = store.get('jw.saved', []).filter(p => !placesList().some(x => x.id === p.id) && has(p.name + ' ' + (p.place || ''))).map(p => ({ label: p.name, sub: p.place || '', loc: p }));
   const extra = []; let m;
-  if ((m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(q))) { const la = +m[1], lo = +m[2]; if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) extra.push({ label: 'Go to ' + la.toFixed(4) + ', ' + lo.toFixed(4), sub: 'Coordinates', loc: { id: 'pt-' + la.toFixed(4) + ',' + lo.toFixed(4), name: la.toFixed(4) + ', ' + lo.toFixed(4), place: 'Custom point', lat: la, lon: lo, elevFt: null } }); }
-  if (/^[A-Za-z][A-Za-z0-9]{2,3}$/.test(q.trim())) { const id = q.trim().toUpperCase(); const icao = id.length === 3 ? 'K' + id : id; extra.push({ label: 'Airport or weather station ' + icao, sub: 'Look up by identifier', icao }); }
-  showResults([['Dropzones', pre], ['Saved', sav], ['Go to', extra]]);
+  if ((m = /^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(raw))) { const la = +m[1], lo = +m[2]; if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) extra.push({ label: 'Go to ' + la.toFixed(4) + ', ' + lo.toFixed(4), sub: 'Coordinates', loc: { id: 'pt-' + la.toFixed(4) + ',' + lo.toFixed(4), name: la.toFixed(4) + ', ' + lo.toFixed(4), place: 'Coordinates', lat: la, lon: lo }, best: true }); }
+  if (/^[A-Za-z][A-Za-z0-9]{2,3}$/.test(raw)) { const id = raw.toUpperCase(); const icao = id.length === 3 ? 'K' + id : id; extra.push({ label: 'Airport or weather station ' + icao, sub: 'Look up by identifier', icao }); }
+  let geo = [], phDz = [], ref = null, refName = '';
+  const pickRef = () => {
+    const pl = mine.find(x => x.best && x.ll), g = geo[0], dz = dzItems(ql, null, phDz).find(x => x.best);
+    if (!ql) { ref = st.loc; refName = st.loc && st.loc.name; }
+    else if (pl) { ref = pl.ll; refName = pl.label; }
+    else if (g) { ref = g.loc; refName = g.label; }
+    else if (dz) { ref = dz.loc; refName = dz.label; }
+    else { ref = st.loc; refName = st.loc && st.loc.name; }
+  };
+  const draw = () => {
+    if (seq !== SR.seq) return;
+    pickRef();
+    const dz = dzItems(ql, ref, phDz);
+    if (!dz.some(d => d.best) && !mine.some(x => x.best) && geo[0]) geo[0].best = true;
+    const title = ql ? 'Closest dropzones' + (refName ? ' to ' + refName : '') : 'Dropzones near ' + (refName || 'here');
+    showResults([[title, dz], ['My places', mine], ['Saved', sav], ['Addresses and places', geo], ['Go to', extra]],
+      'Search by Photon · Dropzones and addresses © OpenStreetMap contributors');
+    osmFor(ref, seq, draw);
+  };
+  draw();
   if (ql.length >= 3 && !m) {
     try {
-      const res = await geocode(q.trim()); if ($('#q').value.trim().toLowerCase() !== ql) return;
-      const geo = res.map(r => ({ label: r.name, sub: [r.feature_code === 'AIRP' ? 'Airport' : '', r.admin1, r.country].filter(Boolean).join(', ') + (ok(r.elevation) ? ' · ' + fAm(r.elevation) : ''), loc: { id: 'geo-' + r.id, name: r.name, place: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude, elevFt: ok(r.elevation) ? r.elevation * 3.28084 : null } }));
-      showResults([['Dropzones', pre], ['Saved', sav], ['Places', geo], ['Go to', extra]]);
+      const fs = await photon(raw, st.loc, 10); if (seq !== SR.seq) return;
+      const items = fs.map(photonItem).filter(Boolean);
+      phDz = items.filter(it => it.dz).map(it => ({ id: it.id, name: it.label, lat: it.loc.lat, lon: it.loc.lon, area: it.area, loc: Object.assign({}, it.loc, { name: it.label, place: 'Dropzone' + (it.area ? ', ' + it.area : '') }) }));
+      geo = items.filter(it => !it.dz).map(it => ({ label: it.label, sub: it.kind + (it.area ? ' · ' + it.area : ''), loc: it.loc }));
+      draw();
     } catch (e) { /* geocoder unavailable */ }
   }
-}, 220);
+}, 250);
 function initSearch() {
   const q = $('#q');
   q.addEventListener('focus', () => doSearch(q.value));
@@ -120,7 +180,7 @@ function initSearch() {
   q.addEventListener('keydown', e => {
     const btns = $$('#results button'); if (e.key === 'Escape') { closeResults(); q.blur(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!btns.length) return; resAct = (resAct + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns.forEach((b, k) => b.classList.toggle('act', k === resAct)); btns[resAct].scrollIntoView({ block: 'nearest' }); }
-    if (e.key === 'Enter') { e.preventDefault(); const k = resAct >= 0 ? resAct : 0; if (btns[k]) pick(resItems[+btns[k].dataset.k]); }
+    if (e.key === 'Enter') { e.preventDefault(); const k = resAct >= 0 ? resAct : resBest; if (btns[k]) pick(resItems[+btns[k].dataset.k]); }
   });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.search')) closeResults(); });
 }
@@ -129,11 +189,24 @@ function initSearch() {
    Controls and settings
    ============================================================ */
 function segInit(sel, val, onPick) { const el = $(sel); const set = v => $$('button', el).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v)))); set(val); $$('button', el).forEach(b => b.onclick = () => { set(b.dataset.v); onPick(b.dataset.v); }); }
+// Forecast range slider: labels under every step; the data reloads when the thumb is released
+function initRange() {
+  const n = RANGES.length - 1, el = $('#days');
+  el.innerHTML = '<input type="range" id="rangeIn" min="0" max="' + n + '" step="1" aria-label="Forecast range">' +
+    '<div class="rng-ticks" aria-hidden="true">' + RANGES.map((r, k) => '<span data-k="' + k + '" style="left:' + (k / n * 100) + '%">' + r + '</span>').join('') + '</div>';
+  const inp = $('#rangeIn'), show = k => {
+    inp.style.setProperty('--p', (k / n * 100) + '%'); inp.setAttribute('aria-valuetext', rangeLbl(RANGES[k])); el.title = 'Forecast range: ' + rangeLbl(RANGES[k]);
+    $$('.rng-ticks span', el).forEach(t => t.classList.toggle('on', +t.dataset.k === k));
+  };
+  const commit = debounce(() => { const r = RANGES[+inp.value]; if (r !== S.range) { S.range = r; saveS(); loadAll(); } }, 350);
+  inp.value = String(Math.max(0, RANGES.indexOf(S.range))); show(+inp.value);
+  inp.oninput = () => show(+inp.value); inp.onchange = commit;
+  $$('.rng-ticks span', el).forEach(t => t.onclick = () => { inp.value = t.dataset.k; show(+inp.value); commit(); });
+}
 function syncControls() {
   $('#model').innerHTML = MODELS.map(m => '<option value="' + m.id + '"' + (m.id === S.model ? ' selected' : '') + ' title="' + esc(m.note) + '">' + esc(m.name + (m.id === 'mb_mlm' && !S.mbKey ? ' (add key in Settings)' : '')) + '</option>').join('');
   $('#model').onchange = e => { S.model = e.target.value; saveS(); loadAll(); };
-  $('#days').innerHTML = RANGES.map(r => '<button data-v="' + r + '" title="' + (/h$/.test(r) ? 'Next ' + parseInt(r, 10) + ' hours' : parseInt(r, 10) + ' days') + '">' + r + '</button>').join('');
-  segInit('#days', S.range, v => { S.range = v; saveS(); loadAll(); });
+  initRange();
   $('#refresh').onclick = () => loadAll();   // Meteoblue keeps its 4-hour schedule; Settings has an update-now button
   segInit('#fillSeg', S.fill, v => { S.fill = v; saveS(); renderMG(); });
   const tog = (id, key) => { const b = $(id); b.setAttribute('aria-pressed', String(S[key])); b.onclick = () => { S[key] = !S[key]; saveS(); b.setAttribute('aria-pressed', String(S[key])); renderMG(); }; };
@@ -252,6 +325,8 @@ function renderSettings() {
     row('Last-load turnaround (min)', num('turn', S.turnMin)) +
     row('Aerogram color steps', sel('fillFine', [['0', 'Standard: 10% cloud, 5° and 5 ' + U.wU()], ['1', 'Fine: 5% cloud, half-size temp and wind steps']], S.fillFine ? '1' : '0')) +
     row('Theme', sel('theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], S.theme)) +
+    '<h3>Places</h3>' +
+    row('Home address', '<input class="input" type="text" data-k="homeAddr" value="' + esc(S.homeAddr) + '" placeholder="Street, city, state" autocomplete="street-address" spellcheck="false">', 'Shows as Home at the top of the search list. Stored only in this browser, never in the site code.') +
     '<h3>Data</h3>' +
     row('Meteoblue API key', '<input class="input" type="password" data-k="mbKey" value="' + esc(S.mbKey) + '" autocomplete="off" spellcheck="false">', 'Stored only in this browser, never in the site code. Enter it once on each device.') +
     row('Load Meteoblue data', sel('mbUse', [['1', 'On'], ['0', 'Off']], S.mbUse ? '1' : '0'), esc('Used by the Meteoblue mLM model choice and the Meteoblue lines in Model comparison. Fetched at most every 4 hours per dropzone, and only while this page is open and visible. ' + mbStatus())) +
@@ -263,7 +338,7 @@ function renderSettings() {
   $$('[data-k]', b).forEach(el => el.addEventListener('change', () => applySetting(el.dataset.k, el.value)));
   $$('[data-del]', b).forEach(el => el.onclick = () => { const a = store.get('jw.saved', []); a.splice(+el.dataset.del, 1); store.set('jw.saved', a); renderSettings(); });
   const mbn = $('#mbNow'); if (mbn) mbn.onclick = () => { st.forceMB = true; loadAll(); setTimeout(renderSettings, 4000); };
-  $('#resetS').onclick = () => { const keep = { mbKey: S.mbKey, cwxKey: S.cwxKey }; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, JSON.parse(JSON.stringify(DEF)), keep); saveS(); applyTheme(); syncControls(); renderSettings(); afterSettings(true); };
+  $('#resetS').onclick = () => { const keep = { mbKey: S.mbKey, cwxKey: S.cwxKey, homeAddr: S.homeAddr }; Object.keys(S).forEach(k => delete S[k]); Object.assign(S, JSON.parse(JSON.stringify(DEF)), keep); saveS(); applyTheme(); syncControls(); renderSettings(); afterSettings(true); };
   $('#doneS').onclick = closeSettings;
 }
 function applySetting(k, v) {
@@ -279,6 +354,7 @@ function applySetting(k, v) {
   else if (k === 'theme') { S.theme = v; applyTheme(); }
   else if (k === 'mbKey') { S.mbKey = v.trim(); rerender = false; saveS(); st.forceMB = true; syncControls(); loadAll(); }
   else if (k === 'mbUse') { S.mbUse = v === '1'; rerender = false; saveS(); loadAll(); }
+  else if (k === 'homeAddr') { S.homeAddr = v.trim().replace(/\s+/g, ' '); rerender = false; saveS(); }
   else if (k === 'cwxKey') { S.cwxKey = v.trim(); rerender = false; saveS(); try { Object.keys(localStorage).filter(x => x.startsWith('jw.cwx.')).forEach(x => localStorage.removeItem(x)); } catch (e) { /* ignore */ } loadObs(st.req); }
   else if (k === 'u2') { S.u2 = v === '1'; }
   else if (k === 'fillFine') { S.fillFine = v === '1'; }

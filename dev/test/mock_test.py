@@ -154,6 +154,11 @@ def handle(route):
             return route.fulfill(status=200, content_type='font/woff2', headers={'Access-Control-Allow-Origin': '*'}, body=open(FD + FILEOF[url.rsplit('/', 1)[1]], 'rb').read())
         if 'geocoding-api.open-meteo.com' in url:
             return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps({'results': [{'id': 1, 'name': 'Moab', 'latitude': 38.57, 'longitude': -109.55, 'elevation': 1227, 'admin1': 'Utah', 'country': 'United States'}]}))
+        if 'photon.komoot.io' in url:   # address and place search: one generic town for any query
+            f = {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [-109.5498, 38.5733]}, 'properties': {'osm_type': 'R', 'osm_id': 1, 'name': 'Moab', 'county': 'Grand County', 'state': 'Utah', 'country': 'United States', 'countrycode': 'US', 'osm_key': 'place', 'osm_value': 'city', 'type': 'city'}}
+            return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps({'type': 'FeatureCollection', 'features': [f]}))
+        if 'overpass-api.de' in url:   # OpenStreetMap dropzones: none beyond the built-in presets
+            return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=json.dumps({'elements': []}))
         if 'my.meteoblue.com' in url:
             print('MB REQUEST', url.split('?')[0], 'apikey=' in url, 'temperature=C' in url)
             return route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=MBJSON)
@@ -265,14 +270,14 @@ def run():
                 pg.locator('#mgPanel').screenshot(path=f'{OUT}/desktop_mg_wind.png')
                 pg.locator('#crit summary').click(); pg.wait_for_timeout(100)
                 pg.locator('#crit').screenshot(path=f'{OUT}/desktop_crit.png')
-                pg.locator('#days button[data-v="12h"]').click(); pg.wait_for_timeout(1500)
+                pg.locator('.rng-ticks span[data-k="0"]').click(); pg.wait_for_timeout(1500)
                 pg.locator('#fillSeg button[data-v=temp]').click(); pg.wait_for_timeout(200)
                 pg.locator('#mgPanel').screenshot(path=f'{OUT}/desktop_mg_12h.png')
                 if pg.locator('#gridPanel').count(): pg.locator('#gridPanel').screenshot(path=f'{OUT}/desktop_grid_12h.png')
-                pg.locator('#days button[data-v="48h"]').click(); pg.wait_for_timeout(1500)
+                pg.locator('.rng-ticks span[data-k="2"]').click(); pg.wait_for_timeout(1500)
                 pg.locator('#mgPanel').screenshot(path=f'{OUT}/desktop_mg_48h.png')
                 pg.locator('#profPanel').screenshot(path=f'{OUT}/desktop_prof_48h.png')
-                pg.locator('#days button[data-v="7d"]').click(); pg.wait_for_timeout(1500)
+                pg.locator('.rng-ticks span[data-k="7"]').click(); pg.wait_for_timeout(1500)
                 pg.locator('#openSettings').click(); pg.wait_for_timeout(200)
                 pg.screenshot(path=f'{OUT}/desktop_settings.png')
                 pg.select_option('[data-k="u.temp"]', 'C'); pg.wait_for_timeout(150)
