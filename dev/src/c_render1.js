@@ -71,7 +71,7 @@ const arrowSVG = (from, cls = 'arr') => ok(from) ? '<svg class="' + cls + '" vie
    ============================================================ */
 function renderLoc() {
   const L = st.loc, D = st.D;
-  $('#locName').textContent = L.name;
+  $('#locName').textContent = L.name; $('#miniName').textContent = L.name;
   $('#locPlace').textContent = L.place || (L.lat.toFixed(4) + ', ' + L.lon.toFixed(4));
   document.title = L.name + ' · Aerogram Weather';
   const f = [];
@@ -83,6 +83,7 @@ function renderLoc() {
     if (day && ok(day.set)) { f.push('Sunset <b>' + D.tz.hm(day.set) + '</b>'); f.push('Last load about <b>' + D.tz.hm(day.set - S.turnMin * 60) + '</b>'); }
     f.push('Local <b>' + D.tz.hm(Date.now() / 1000) + '</b>');
     $('#locTime').textContent = 'Local ' + D.tz.hm(Date.now() / 1000) + (day && ok(day.set) ? ' · sunset ' + D.tz.hm(day.set) + ' · last load ' + D.tz.hm(day.set - S.turnMin * 60) : '');
+    $('#miniTime').textContent = $('#locTime').textContent;
     f.push('Surface data <b>' + (st.mbInfo ? 'Meteoblue' : 'Open-Meteo') + '</b>');
   }
   const savedL = store.get('jw.saved', []);
@@ -179,17 +180,19 @@ function tlMode(D) {
   return MG.L + MG.R + D.N * 4.2 <= ww ? 'fit' : 'scroll';
 }
 function tlAligned(D) { return !!tlMode(D); }
-// keep the timeline and the Aerogram scrolled to the same hours
+// keep the timeline, its mini copy and the Aerogram scrolled to the same hours
 function tlSync() {
-  const a = $('#mgWrap'), b = $('#dayStrip'); if (!a || !b || a._sync) return; a._sync = true;
+  const els = ['#mgWrap', '#dayStrip', '#miniDays'].map(q => $(q)); if (els.some(e => !e) || els[0]._sync) return; els[0]._sync = true;
   let lock = false;
-  const link = (from, to) => from.addEventListener('scroll', () => {
-    if (lock || !b.classList.contains('synced')) return; lock = true; to.scrollLeft = from.scrollLeft; requestAnimationFrame(() => { lock = false; });
-  }, { passive: true });
-  link(a, b); link(b, a);
+  els.forEach(from => from.addEventListener('scroll', () => {
+    if (lock) return; lock = true;
+    els.forEach(to => { if (to !== from && (to.id === 'mgWrap' || to.classList.contains('synced'))) to.scrollLeft = from.scrollLeft; });
+    requestAnimationFrame(() => { lock = false; });
+  }, { passive: true }));
 }
-function renderDays() {
-  const D = st.D, el = $('#dayStrip');
+function renderDays() { renderDaysInto($('#dayStrip')); renderDaysInto($('#miniDays')); }
+function renderDaysInto(el) {
+  const D = st.D; if (!el) return;
   if (!D) { el.innerHTML = Array.from({ length: 7 }, () => '<div class="tl-d"><div class="skel tl-sk"></div></div>').join(''); return; }
   const now = Date.now() / 1000, nowF = (now - D.t[0]) / 3600, mode = tlMode(D), al = !!mode;
   el.classList.toggle('aligned', al); el.classList.toggle('synced', mode === 'scroll');

@@ -74,7 +74,7 @@ function select(i, scrollTo) {
   drawMgOverlay(); renderProfile(); renderGrid(); renderDays(); renderMap(); renderHodo();
   if (scrollTo) $('#profPanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
-function setLocation(loc) { st.loc = loc; store.set('jw.loc', loc); st.mapKey = null; closeResults(); $('#q').value = ''; loadAll(); }
+function setLocation(loc) { st.loc = loc; store.set('jw.loc', loc); st.mapKey = null; closeResults(); $('#q').value = ''; drawer(false); $('#q').blur(); loadAll(); }
 
 /* ============================================================
    Search
@@ -178,7 +178,7 @@ function initSearch() {
   q.addEventListener('focus', () => doSearch(q.value));
   q.addEventListener('input', () => doSearch(q.value));
   q.addEventListener('keydown', e => {
-    const btns = $$('#results button'); if (e.key === 'Escape') { closeResults(); q.blur(); return; }
+    const btns = $$('#results button'); if (e.key === 'Escape') { closeResults(); q.blur(); drawer(false); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!btns.length) return; resAct = (resAct + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length; btns.forEach((b, k) => b.classList.toggle('act', k === resAct)); btns[resAct].scrollIntoView({ block: 'nearest' }); }
     if (e.key === 'Enter') { e.preventDefault(); const k = resAct >= 0 ? resAct : resBest; if (btns[k]) pick(resItems[+btns[k].dataset.k]); }
   });
@@ -253,31 +253,44 @@ function initCollapsibles() {
 }
 /* location and daily timeline stick under the toolbar while scrolling (wider screens only) */
 function initSticky() {
-  // The header stays pinned and the location and daily strip stick under it. When the header wraps
-  // (phones, portrait tablets), only its brand row scrolls out of view: the header is pinned at a
-  // negative top equal to that row, so search, model and range stay on screen.
-  const hdr = $('.top'), stick = $('#stick'), sent = $('#stickTop');
-  let io = null, hh = 0, hf = 0;
-  const setStuck = on => {
-    if (on === stick.classList.contains('stuck')) return;
-    if (on) { const h0 = stick.offsetHeight; stick.classList.add('stuck'); stick.style.marginBottom = Math.max(0, h0 - stick.offsetHeight) + 'px'; }
-    else { stick.classList.remove('stuck'); stick.style.marginBottom = ''; }
-    if (st.map) setTimeout(() => st.map.invalidateSize(), 50);
+  // Header: fixed, with a spacer as tall as the full header in the page flow. On phones and portrait
+  // tablets it condenses once the content reaches it (logo, range slider, settings button); search
+  // and model then open from the settings button. Mini bar: a fixed compact copy of the location and
+  // days that fades in once the full strip has passed under the header. Neither changes the page's
+  // layout, so scrolling stays smooth at any speed. Small hysteresis keeps each switch from bouncing.
+  const top = $('.top'), space = $('#topSpace'), strip = $('#stick'), mini = $('#mini'), root = document.documentElement;
+  const compact = matchMedia('(max-width: 1023px), (pointer: coarse)');
+  let full = 0, small = 0, cond = false, shown = false, ticking = false;
+  const vars = () => { const h = top.offsetHeight; root.style.setProperty('--hdr', h + 'px'); root.style.scrollPaddingTop = (h + mini.offsetHeight + 8) + 'px'; };
+  const setCond = on => {
+    if (on === cond) return; cond = on; top.classList.toggle('condensed', on);
+    if (!on) drawer(false);
+    $('#openSettings').setAttribute('aria-expanded', String(on && top.classList.contains('open'))); vars();
   };
-  const watch = () => {
-    const br = $('.brand'), sr = $('.search'), wrapped = sr.offsetTop > br.offsetTop + br.offsetHeight / 2;
-    const hide = wrapped ? Math.max(0, sr.offsetTop - 8) : 0;
-    hf = hdr.offsetHeight; hh = hf - hide;
-    document.documentElement.style.setProperty('--top-hide', hide + 'px'); document.documentElement.style.setProperty('--hdr', hh + 'px');
-    document.documentElement.style.scrollPaddingTop = (hh + 12) + 'px';
-    if (io) io.disconnect();
-    if (!window.IntersectionObserver) return;
-    io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < hh + 2), { rootMargin: '-' + (hh + 1) + 'px 0px 0px 0px', threshold: 0 });
-    io.observe(sent);
+  const update = () => {
+    ticking = false; const y = window.scrollY || 0;
+    if (compact.matches) { const T = full - small; setCond(cond ? y > Math.max(1, T - 6) : y > T + 2); } else setCond(false);
+    const H = top.offsetHeight, mh = mini.offsetHeight, b = strip.getBoundingClientRect().bottom;
+    const want = shown ? b <= H + mh + 8 : b <= H + mh;
+    if (want !== shown) { shown = want; mini.classList.toggle('show', shown); if (shown) mini.removeAttribute('inert'); else mini.setAttribute('inert', ''); }
   };
-  watch();
-  if (window.ResizeObserver) new ResizeObserver(debounce(() => { if (Math.abs(hdr.offsetHeight - hf) > 1) watch(); }, 100)).observe(hdr);
-  window.addEventListener('orientationchange', () => setTimeout(watch, 250));
+  const measure = () => {
+    const was = cond; top.classList.remove('condensed'); full = top.offsetHeight;
+    if (compact.matches) { top.classList.add('condensed'); small = top.offsetHeight; top.classList.toggle('condensed', was); } else { small = full; cond = false; }
+    root.style.setProperty('--hdrFull', full + 'px'); space.style.height = full + 'px'; vars(); update();
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener('resize', debounce(measure, 120));
+  window.addEventListener('orientationchange', () => setTimeout(measure, 250));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  st.measureTop = measure;
+  measure();
+}
+// Condensed header: the settings button opens a drawer with search, model, refresh and all settings
+function drawer(open) {
+  const top = $('.top'); open = open && top.classList.contains('condensed');
+  top.classList.toggle('open', open); $('#openSettings').setAttribute('aria-expanded', String(open));
+  if (!open) closeResults();
 }
 function mbStatus() {
   if (!S.mbKey) return 'No key set.';
@@ -296,7 +309,10 @@ function initListeners() {
   const stn = (id, key) => { const inp = $(id); const apply = () => { const v = inp.value.trim().toUpperCase(); const o = stnOverrides(); o[st.loc.id] = Object.assign({}, o[st.loc.id], { [key]: v || undefined }); store.set('jw.stn', o); st.metar = null; st.taf = null; st.stnPos = null; loadObs(st.req); }; inp.addEventListener('change', apply); inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); }); };
   stn('#metarId', 'metar'); stn('#tafId', 'taf');
   initCollapsibles(); initSticky();
-  $('#openSettings').onclick = openSettings; $('#closeSettings').onclick = closeSettings;
+  $('#openSettings').onclick = () => { const top = $('.top'); if (top.classList.contains('condensed')) { const o = !top.classList.contains('open'); drawer(o); if (o && matchMedia('(pointer: fine)').matches) setTimeout(() => $('#q').focus(), 30); } else openSettings(); };
+  $('#drawerSettings').onclick = () => { drawer(false); openSettings(); };
+  document.addEventListener('pointerdown', e => { if ($('.top').classList.contains('open') && !e.target.closest('.top')) drawer(false); });
+  $('#closeSettings').onclick = closeSettings;
   $('#settings').addEventListener('pointerdown', e => { if (e.target.id === 'settings') closeSettings(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#settings').classList.contains('open')) closeSettings(); });
 }
